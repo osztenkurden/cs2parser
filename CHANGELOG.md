@@ -1,5 +1,39 @@
 # Changelog
 
+## [3.0.0](https://github.com/osztenkurden/cs2parser/compare/v2.8.0...v3.0.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* reader options in the constructor and mode-typed DemoReader
+
+### Features
+
+* opt-in Web Worker entity pipeline ([8d891e2](https://github.com/osztenkurden/cs2parser/commit/8d891e2dd85d45ba1ca239b5ec888f28a87c360a))
+* reader options in the constructor and mode-typed DemoReader ([38ee72a](https://github.com/osztenkurden/cs2parser/commit/38ee72aac5b5c53b54201f92a0bfa91711b81c77))
+
+
+### Bug Fixes
+
+* compute quantized-float encode flags with float32 rounding like the engine ([8d891e2](https://github.com/osztenkurden/cs2parser/commit/8d891e2dd85d45ba1ca239b5ec888f28a87c360a))
+* decode container elements as their element type with the field's encoder ([8d891e2](https://github.com/osztenkurden/cs2parser/commit/8d891e2dd85d45ba1ca239b5ec888f28a87c360a))
+* decode fixed16 and fixed32 encoded fields as raw bits ([8d891e2](https://github.com/osztenkurden/cs2parser/commit/8d891e2dd85d45ba1ca239b5ec888f28a87c360a))
+* decode n-component vectors, n-bit QAngles and normals (1/2047 scale) ([8d891e2](https://github.com/osztenkurden/cs2parser/commit/8d891e2dd85d45ba1ca239b5ec888f28a87c360a))
+* decode polymorphic pointer fields with each entity's active variant ([8d891e2](https://github.com/osztenkurden/cs2parser/commit/8d891e2dd85d45ba1ca239b5ec888f28a87c360a))
+* decode simulation and animation times as 64 Hz ticks ([8d891e2](https://github.com/osztenkurden/cs2parser/commit/8d891e2dd85d45ba1ca239b5ec888f28a87c360a))
+* FullPacket copies of user commands no longer re-fire usercommand ([8d891e2](https://github.com/osztenkurden/cs2parser/commit/8d891e2dd85d45ba1ca239b5ec888f28a87c360a))
+* FullPacket snapshots refresh live entities without a second entitycreated ([8d891e2](https://github.com/osztenkurden/cs2parser/commit/8d891e2dd85d45ba1ca239b5ec888f28a87c360a))
+* Player.isAlive follows the pawn life state instead of the lagging controller flag ([8d891e2](https://github.com/osztenkurden/cs2parser/commit/8d891e2dd85d45ba1ca239b5ec888f28a87c360a))
+* PlayerPawn.controller follows m_hController while a human controls a bot ([8d891e2](https://github.com/osztenkurden/cs2parser/commit/8d891e2dd85d45ba1ca239b5ec888f28a87c360a))
+* resolve event players from 14-bit pawn handles and the *_pawn keys ([8d891e2](https://github.com/osztenkurden/cs2parser/commit/8d891e2dd85d45ba1ca239b5ec888f28a87c360a))
+* use the bundled game event list when events arrive before it ([8d891e2](https://github.com/osztenkurden/cs2parser/commit/8d891e2dd85d45ba1ca239b5ec888f28a87c360a))
+
+
+### Performance Improvements
+
+* faster direct-write entity updates (about 10% on a full match) ([8d891e2](https://github.com/osztenkurden/cs2parser/commit/8d891e2dd85d45ba1ca239b5ec888f28a87c360a))
+* improved performance of reading inventory ([4c14647](https://github.com/osztenkurden/cs2parser/commit/4c14647bb34c5e41e761468aa77a3fc08275a5a9))
+
 ## [2.8.0](https://github.com/osztenkurden/cs2parser/compare/v2.7.2...v2.8.0) (2026-11-12)
 
 
