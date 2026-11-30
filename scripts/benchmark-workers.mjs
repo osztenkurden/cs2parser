@@ -28,6 +28,8 @@ if (
 	);
 const entry = process.env.CS2_PARSER_ENTRY ?? 'cs2parser';
 const { DemoReader, EntityMode } = await import(entry);
+// v3 takes a mode object in the constructor; v2 a number per parse, where ALL stored the gameplay classes.
+const v3 = typeof EntityMode.GAMEPLAY === 'object';
 const bytes = readFileSync(demo);
 assert.equal(bytes.toString('ascii', 0, 8), 'PBDEMS2\0');
 let pos = 16,
@@ -96,7 +98,7 @@ if (storage !== 'shared') console.warn('Full-demo clone/transfer variants can ex
 // The reference does the same aggregate/hash work. File I/O and header indexing
 // are outside both timers; worker startup, staging, seeking and messaging are timed.
 const reference = [];
-const reader = new DemoReader();
+const reader = v3 ? new DemoReader({ entities: EntityMode.GAMEPLAY }) : new DemoReader();
 let ticks = 0,
 	events = 0,
 	deaths = 0,
@@ -126,7 +128,9 @@ reader.on('tickend', tick => {
 	}
 });
 const baselineStart = performance.now();
-assert.deepEqual(await reader.parseDemo(bytes, { entities: EntityMode.ALL }), { status: 'complete' });
+assert.deepEqual(await (v3 ? reader.parseDemo(bytes) : reader.parseDemo(bytes, { entities: EntityMode.ALL })), {
+	status: 'complete'
+});
 const baselineMs = performance.now() - baselineStart;
 const started = performance.now();
 const locations = Object.entries(seekIndex).sort(([a], [b]) => Number(a) - Number(b));

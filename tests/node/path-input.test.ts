@@ -147,10 +147,10 @@ for (const outcome of ['complete', 'incomplete', 'corrupt', 'end listener', 'can
 }
 
 test('path input keeps its handle across forward/backward seeks and resume', async () => {
-	const reader = new DemoReader();
+	const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 	const ticks: number[] = [];
 	reader.on('tickstart', tick => ticks.push(tick));
-	const parsing = reader.parseDemo(path, { entities: EntityMode.ALL, stream: false });
+	const parsing = reader.parseDemo(path);
 	try {
 		await reader.pause();
 		assert.equal(opened.length, 1);
@@ -246,8 +246,9 @@ test('setup and read failures close handles and preserve the primary failure', a
 test('invalid paths/options do not leak or open special files', async () => {
 	await assert.rejects(new DemoReader().parseDemo(join(directory, 'missing.dem')), /ENOENT/);
 	await assert.rejects(new DemoReader().parseDemo(directory), /regular demo file/);
-	await assert.rejects(new DemoReader().parseDemo(path, { entities: 99 as EntityMode }), /entity/i);
+	assert.throws(() => new DemoReader({ entities: 99 as unknown as EntityMode }), /entity/i);
+	// Options are validated by the constructor, before any input is opened.
+	assert.throws(() => new DemoReader({ maxSeekBytes: 0 }), /maxSeekBytes/);
+	await assert.rejects((new DemoReader() as any).parseDemo(path, { maxSeekBytes: 1 }), /DemoReader constructor/);
 	assert.equal(opened.length, 0);
-	await assert.rejects(new DemoReader().parseDemo(path, { maxSeekBytes: 0 }), /maxSeekBytes/);
-	assert.equal(opened.length, 1);
 });

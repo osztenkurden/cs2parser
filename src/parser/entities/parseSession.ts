@@ -25,14 +25,8 @@ import {
 	updateStringTable,
 	type StringTableObject
 } from '../stringtables.js';
-import {
-	EntityMode,
-	type EntityClassFilter,
-	type EmitQueue,
-	type EventQueue,
-	type OnDemandEvents,
-	type emit
-} from './types.js';
+import { Storage, type EntityClassFilter } from './entityMode.js';
+import { type EmitQueue, type EventQueue, type OnDemandEvents, type emit } from './types.js';
 import { parseClassInfo, type ClassInfo } from './classInfo.js';
 import { UnusableCheckpointError, type DecoderCheckpoint } from '../replayState.js';
 import { EntityParser, type RecordTarget } from './entityParser.js';
@@ -56,7 +50,7 @@ export type ParseSettings = {
 export type ParseSessionOptions = ParseSettings & {
 	/** Public GOTV key: 16 bytes from extractPublicEncryptionKey(.dem.info bytes). Decrypts key_type 2 only. */
 	decryptionKey?: Uint8Array;
-	/** Which entity classes keep their properties under `EntityMode.ALL`. Defaults to `'gameplay'`. See {@link EntityClassFilter}. */
+	/** @internal Which classes keep their properties, resolved from the reader's entity mode. */
 	entityClasses?: EntityClassFilter;
 	/**
 	 * Opt in to decoding entity data on a Web Worker while the main thread reads ahead. Needs the
@@ -127,7 +121,7 @@ export class ParseSession {
 	private readonly binaryR2 = new BinaryReaderEditable(new Uint8Array(0));
 
 	// Config (immutable after construction)
-	private readonly entityMode: EntityMode;
+	private readonly entityMode: Storage;
 	private readonly parser: DemoReader;
 	private readonly emitMainQueue: EmitQueue;
 
@@ -181,7 +175,7 @@ export class ParseSession {
 
 	constructor(
 		buffer: Uint8Array,
-		entityMode: EntityMode,
+		entityMode: Storage,
 		emitMainQueue: EmitQueue,
 		parser: DemoReader,
 		settings?: ParseSessionOptions,
@@ -196,13 +190,13 @@ export class ParseSession {
 		this.emitMainQueue = emitMainQueue;
 		this.settings = settings;
 		if (restored) {
-			this.restoringFullPacket = entityMode !== EntityMode.NONE;
+			this.restoringFullPacket = entityMode !== Storage.NONE;
 			this._frameOffset = 0;
 			this._inputOffset = restored.offset;
 			this.currentTick = restored.previousTick;
 			this.classInfo = restored.classInfo;
 			this.entityParser = new EntityParser(restored.classInfo, this.enqueueEvent);
-			this.entityParser.onlyGameRules = entityMode === EntityMode.ONLY_GAME_RULES;
+			this.entityParser.onlyGameRules = entityMode === Storage.GAME_RULES;
 			this.entityParser.classFilter = settings?.entityClasses ?? 'gameplay';
 			this.entityParser.directEntities = parser.entities;
 			this.entityParser.onLifecycleUpdate = id => parser._equipment.changed(id);
@@ -218,7 +212,7 @@ export class ParseSession {
 		if (settings?.decryptionKey !== undefined) {
 			this.decryptionKey = Uint8Array.from(settings.decryptionKey);
 		}
-		if (!restored && entityMode !== EntityMode.NONE && settings?.pipeline) this.pipelineOption = settings.pipeline;
+		if (!restored && entityMode !== Storage.NONE && settings?.pipeline) this.pipelineOption = settings.pipeline;
 	}
 
 	private configureClassFilter(classInfo: ClassInfo) {
@@ -228,30 +222,16 @@ export class ParseSession {
 		const known = new Set(classInfo.classes.map(cls => cls?.name));
 		const unknown = filter.filter(name => !known.has(name));
 		if (unknown.length > 0)
-			this.enqueueEvent('debug', `entityClasses: no such class in this demo: ${unknown.join(', ')}`);
+			this.enqueueEvent('debug', `gameplayWith: no such class in this demo: ${unknown.join(', ')}`);
 	}
 
 	/** Validate before reserving a parser or opening its input. */
-	static validateOptions(entityMode: EntityMode, settings?: ParseSessionOptions): void {
+	static validateOptions(entityMode: Storage, settings?: ParseSessionOptions): void {
 		if (settings === null || (settings !== undefined && typeof settings !== 'object')) {
 			throw new TypeError('Parse options must be an object');
 		}
-		if (
-			entityMode !== EntityMode.NONE &&
-			entityMode !== EntityMode.ALL &&
-			entityMode !== EntityMode.ONLY_GAME_RULES
-		) {
+		if (entityMode !== Storage.NONE && entityMode !== Storage.ENTITIES && entityMode !== Storage.GAME_RULES) {
 			throw new RangeError('Invalid entity mode');
-		}
-		const classes = settings?.entityClasses;
-		if (
-			classes !== undefined &&
-			classes !== 'all' &&
-			classes !== 'gameplay' &&
-			typeof classes !== 'function' &&
-			!(Array.isArray(classes) && classes.every(name => typeof name === 'string'))
-		) {
-			throw new TypeError('entityClasses must be "all", "gameplay", an array of class names, or a predicate');
 		}
 		const key = settings?.decryptionKey;
 		if (key !== undefined && (!(key instanceof Uint8Array) || key.length !== 16)) {
@@ -276,7 +256,7 @@ export class ParseSession {
 	 * {@link ParseSession.pushBroadcastFragment}.
 	 */
 	static forBroadcast(
-		entityMode: EntityMode,
+		entityMode: Storage,
 		emitMainQueue: EmitQueue,
 		parser: DemoReader,
 		settings?: ParseSessionOptions
@@ -592,12 +572,7 @@ export class ParseSession {
 		);
 		const parser = this.entityParser!;
 		const storedClasses = parsed.classes.flatMap(cls => (cls && parser.storesClass(cls.name) ? [cls.name] : []));
-		this.pipeline.setClassInfo(
-			sendTables,
-			classInfo,
-			this.entityMode === EntityMode.ONLY_GAME_RULES,
-			storedClasses
-		);
+		this.pipeline.setClassInfo(sendTables, classInfo, this.entityMode === Storage.GAME_RULES, storedClasses);
 		this.baselinesDirty = true;
 	}
 
@@ -860,7 +835,7 @@ export class ParseSession {
 				this.classInfo = classInfo;
 				this.sendTables = null;
 				this.entityParser = new EntityParser(classInfo, this.enqueueEvent);
-				this.entityParser.onlyGameRules = this.entityMode === EntityMode.ONLY_GAME_RULES;
+				this.entityParser.onlyGameRules = this.entityMode === Storage.GAME_RULES;
 				this.configureClassFilter(classInfo);
 				if (this.parser) {
 					this.parser.propIdToName = classInfo.propIdToName;
@@ -1170,7 +1145,7 @@ export class ParseSession {
 
 				switch (command.id) {
 					case SVC_Messages.svc_PacketEntities: {
-						if (this.entityMode === EntityMode.NONE) {
+						if (this.entityMode === Storage.NONE) {
 							reader.skipBytesBetter(size);
 							continue;
 						}

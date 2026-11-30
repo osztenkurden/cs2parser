@@ -1,9 +1,19 @@
-import { DemoReader, EntityMode, type DemoInput, type ParseOptions } from '../../src/index.js';
+import {
+	DemoReader,
+	EntityMode,
+	type DemoInput,
+	type EntityModeValue,
+	type GameplayMode,
+	type ReaderOptions
+} from '../../src/index.js';
 
-/** Test helper: start a continuous parse and pause before its first tick. */
-export async function pausedParser(source: string | DemoInput, options: ParseOptions = {}) {
-	const reader = new DemoReader();
-	const parsing = reader.parseDemo(source, { entities: EntityMode.ALL, ...options });
+/** Test helper: start a continuous parse and pause before its first tick. Stores gameplay entities by default. */
+export async function pausedParser<const M extends EntityModeValue = GameplayMode>(
+	source: string | DemoInput,
+	options: ReaderOptions<M> = {}
+) {
+	const reader = new DemoReader<M>({ ...options, entities: (options.entities ?? EntityMode.GAMEPLAY) as M });
+	const parsing = reader.parseDemo(source);
 	// Tests sometimes deliberately reject parsing; attach immediately, assert via parsing later.
 	void parsing.catch(() => {});
 	await reader.pause();

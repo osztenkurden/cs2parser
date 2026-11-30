@@ -1,7 +1,10 @@
 import { openAsBlob } from 'node:fs';
 import fs, { stat, type FileHandle } from 'node:fs/promises';
 import { Readable } from 'node:stream';
-import { BaseDemoReader, type DemoInput, type ParseOptions } from './base.js';
+import { assertNoCallOptions, BaseDemoReader, type DemoInput, type ReaderOptions } from './base.js';
+import type { EntityModeValue, NoneMode } from './entities/entityMode.js';
+import type { ParseOutcome } from './entities/types.js';
+import type { ModeReader } from './readerTypes.js';
 import { SnappyDecoder } from '../compression/wasm.js';
 import { parseHeaderAsync, parseServerInfoAsync, parseFileInfoAsync, type MetadataInput } from './metadata.js';
 import { parseMetadataSync } from './metadataSync.js';
@@ -15,9 +18,9 @@ const metadataSource = async (source: string | MetadataInput) => {
 };
 
 /** Server entry: shared parsing with WASM Snappy and Node file/stream inputs. */
-export class DemoReader extends BaseDemoReader {
-	constructor() {
-		super(new SnappyDecoder());
+class NodeDemoReader extends BaseDemoReader {
+	constructor(options?: ReaderOptions) {
+		super(new SnappyDecoder(), options);
 	}
 
 	static async parseHeaderAsync(source: string | MetadataInput) {
@@ -47,8 +50,10 @@ export class DemoReader extends BaseDemoReader {
 		return parseMetadataSync(source, 'fileInfo');
 	}
 
-	override async parseDemo(source: string | DemoInput | Readable, opts: ParseOptions & { stream?: boolean } = {}) {
-		this.assertCanParse(opts);
+	/** Parse a demo file path, bytes, Blob, byte source or stream. Options belong to the constructor. */
+	override async parseDemo(source: string | DemoInput | Readable): Promise<ParseOutcome> {
+		assertNoCallOptions(arguments);
+		this.assertCanParse();
 		if (typeof source === 'string') {
 			let file: FileHandle | undefined;
 			try {
@@ -57,7 +62,7 @@ export class DemoReader extends BaseDemoReader {
 					if (!(await stat(source)).isFile()) throw new Error('Expected a regular demo file');
 					file = await fs.open(source, 'r');
 					return fileHandleDemoSource(file);
-				}, opts);
+				});
 			} finally {
 				try {
 					// FileHandle.close waits for outstanding reads, including unused read-ahead.
@@ -81,8 +86,26 @@ export class DemoReader extends BaseDemoReader {
 						await iterator.return?.();
 					}
 				};
-			}, opts);
+			});
 		}
-		return super.parseDemo(source, opts);
+		return super.parseDemo(source);
 	}
 }
+// Errors and logs name the public export.
+Object.defineProperty(NodeDemoReader, 'name', { value: 'DemoReader' });
+
+/** The server `DemoReader` constructor: its instance type follows the `entities` option. */
+export interface DemoReaderConstructor extends Omit<typeof NodeDemoReader, 'prototype'> {
+	new <const M extends EntityModeValue = NoneMode>(options?: ReaderOptions<M>): DemoReader<M>;
+	readonly prototype: DemoReader<any>;
+}
+/**
+ * A demo reader under entity mode M. Members the mode does not fill (players, entities, game
+ * rules) are hidden from the type. `DemoReader` without a mode, or `DemoReader<any>`, accepts any
+ * reader and exposes only the mode-independent members.
+ */
+export type DemoReader<M extends EntityModeValue = EntityModeValue> = ModeReader<
+	InstanceType<typeof NodeDemoReader>,
+	M
+>;
+export const DemoReader = NodeDemoReader as unknown as DemoReaderConstructor;

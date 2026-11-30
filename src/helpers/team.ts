@@ -1,6 +1,6 @@
 import type { BaseDemoReader as DemoReader } from '../parser/base.js';
 import type { Player } from './player.js';
-import { EntityHelper } from './entityHelper.js';
+import { EntityHelper, type HelperReader } from './entityHelper.js';
 
 export const TeamNumber = {
 	Unassigned: 0,
@@ -12,7 +12,7 @@ export const TeamNumber = {
 export type TeamNumber = (typeof TeamNumber)[keyof typeof TeamNumber];
 
 export class Team extends EntityHelper<'CCSTeam'> {
-	constructor(parser: DemoReader, entityId: number) {
+	constructor(parser: HelperReader<'CCSTeam'>, entityId: number) {
 		super(parser, entityId);
 	}
 

@@ -3,16 +3,12 @@ import type { SnappyDecoder } from '../compression/types.js';
 import type { CDemoFileHeader } from '../ts-proto/demo.js';
 import { GameEvents } from './descriptors/gameEventEmitter.js';
 import { CMsgPlayerInfo } from '../ts-proto/networkbasetypes.js';
-import {
-	EntityMode,
-	type EmitQueue,
-	type OutputEvents,
-	type ParseOutcome,
-	type BroadcastOutcome
-} from './entities/types.js';
+import { type EmitQueue, type OutputEvents, type ParseOutcome, type BroadcastOutcome } from './entities/types.js';
+import { EntityMode, resolveEntityMode, Storage, type EntityModeValue } from './entities/entityMode.js';
+import type { PipelineOption } from './entities/entityPipeline.js';
 import { asError } from './errors.js';
 import type { Decoder, PropInfo } from './entities/constructorFields.js';
-import { ParseSession, type ParseSessionOptions } from './entities/parseSession.js';
+import { ParseSession, type ParseSessionOptions, type ParseSettings } from './entities/parseSession.js';
 import { applyPropUpdate } from './entities/entityParser.js';
 import { Player } from '../helpers/player.js';
 import { EquipmentTracker } from '../helpers/equipment.js';
@@ -29,7 +25,7 @@ import {
 	type OnDemandMessageName
 } from './descriptors/index.js';
 import { HttpBroadcastReader, type HttpBroadcastOptions } from '../broadcast/httpReader.js';
-import { SeekSession, type SeekOptions, type SeekLimits, type SeekOutcome } from './seek.js';
+import { SeekSession, validateSeekLimits, type SeekOptions, type SeekLimits, type SeekOutcome } from './seek.js';
 import { blobDemoSource, type DemoByteSource } from '../replay/source.js';
 
 /** Lower 32 bits of a SteamID64 — i.e. the trailing number in SteamID3 form. */
@@ -39,7 +35,58 @@ const steamIdToAccountId = (steamId: bigint | number): number => {
 };
 
 export type DemoInput = Uint8Array | Blob | DemoByteSource | ReadableStream<Uint8Array>;
-export type ParseOptions = { entities?: EntityMode } & ParseSessionOptions & SeekLimits;
+
+/**
+ * Options of a `DemoReader`, fixed for its lifetime. Besides the named options, any network
+ * message name can be set to `true` (decode it with no listener) or `false` (skip it even with
+ * listeners); see {@link ParseSettings}.
+ */
+export type ReaderOptions<M extends EntityModeValue = EntityModeValue> = ParseSettings &
+	SeekLimits & {
+		/** What entities to store; the reader's types follow it. Defaults to `EntityMode.NONE`. */
+		entities?: M;
+		/** Public GOTV key: 16 bytes from extractPublicEncryptionKey(.dem.info bytes). Decrypts key_type 2 only. */
+		decryptionKey?: Uint8Array;
+		/**
+		 * Opt in to decoding entity data on a Web Worker while the main thread reads ahead. Needs the
+		 * global `Worker` (Node: `--experimental-web-worker`). Not available with pause or seeking, and
+		 * listeners added during the parse take effect up to one worker batch later. `workerUrl`
+		 * overrides where the worker module is loaded from (e.g. when a bundler relocates it).
+		 */
+		pipeline?: PipelineOption;
+		/** Include smoke cells whose raw density exceeds this value. Defaults to 5; the setter stays. */
+		smokeDensityThreshold?: number;
+	};
+
+/** @internal Reader options resolved for parse sessions. */
+export type SessionOptions = ParseSessionOptions & SeekLimits & { readonly storage: Storage };
+
+const REMOVED_OPTIONS = {
+	entityClasses: 'entityClasses was removed in v3: use entities: EntityMode.gameplayWith([...]) or EntityMode.ALL',
+	stream: 'The stream option was removed in v3; it had no effect'
+} as const;
+const MOVED_OPTIONS = 'Parse options moved to the DemoReader constructor in v3: new DemoReader({ entities, ... })';
+
+/** Validate reader options and resolve them for sessions. Throws synchronously. */
+const resolveReaderOptions = (options: unknown): SessionOptions => {
+	if (options === undefined) return Object.freeze({ storage: Storage.NONE, entityClasses: 'gameplay' });
+	if (options === null || typeof options !== 'object' || Array.isArray(options))
+		throw new TypeError('DemoReader options must be an object');
+	for (const key of Object.keys(REMOVED_OPTIONS) as (keyof typeof REMOVED_OPTIONS)[])
+		if (key in options) throw new TypeError(REMOVED_OPTIONS[key]);
+	const { entities, smokeDensityThreshold: _, ...rest } = options as ReaderOptions;
+	const { storage, classes } = resolveEntityMode(entities);
+	const session: SessionOptions = { ...rest, entityClasses: classes, storage };
+	ParseSession.validateOptions(storage, session);
+	validateSeekLimits(session);
+	if (session.decryptionKey) session.decryptionKey = Uint8Array.from(session.decryptionKey);
+	return Object.freeze(session);
+};
+
+/** @internal Reject the v2 per-call options. */
+export const assertNoCallOptions = (args: ArrayLike<unknown>) => {
+	if (args.length > 1 && args[1] !== undefined) throw new TypeError(MOVED_OPTIONS);
+};
 interface DemoStreamReader {
 	read(): Promise<{ done?: boolean; value?: Uint8Array }>;
 	cancel(reason?: unknown): Promise<unknown>;
@@ -203,21 +250,16 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 	}
 
 	/** Internal source setup and continuous tick driver, shared with the Node path adapter. */
-	protected parseSeekable(
-		source: DemoByteSource | (() => Promise<DemoByteSource>),
-		options: ParseOptions
-	): Promise<ParseOutcome> {
-		this.assertCanParse(options);
+	protected parseSeekable(source: DemoByteSource | (() => Promise<DemoByteSource>)): Promise<ParseOutcome> {
+		this.assertCanParse();
 		this._parsing = this._canPause = true;
-		this._pipelined = !!options.pipeline && (options.entities ?? EntityMode.NONE) !== EntityMode.NONE;
+		this._pipelined = !!this._sessionOptions.pipeline && this._sessionOptions.storage !== Storage.NONE;
 		this._parseStartTime = performance.now();
-		return this._runSeekable(source, options);
+		return this._runSeekable(source);
 	}
 
-	private async _runSeekable(
-		source: DemoByteSource | (() => Promise<DemoByteSource>),
-		options: ParseOptions
-	): Promise<ParseOutcome> {
+	private async _runSeekable(source: DemoByteSource | (() => Promise<DemoByteSource>)): Promise<ParseOutcome> {
+		const options = this._sessionOptions;
 		try {
 			const bytes = typeof source === 'function' ? await source() : source;
 			if (this._hasEnded) return this._endResult as ParseOutcome;
@@ -236,7 +278,7 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 			this._seekIndex = {};
 			this._seekIndexCount = 0;
 			this._directWriteMode = true;
-			this.gameEvents.entityMode = options.entities ?? EntityMode.NONE;
+			this.gameEvents.entityMode = options.storage;
 			// Let an immediate pause() request register before the first tick.
 			await Promise.resolve();
 			let lastYield = performance.now();
@@ -380,7 +422,7 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 		return cached;
 	}
 
-	/** Get a Player helper by controller entity ID. Requires EntityMode.ALL. */
+	/** Get a Player helper by controller entity ID. Requires an entity mode with players. */
 	getPlayer(entityId: number): Player | null {
 		const e = this.entities[entityId];
 		if (e && e.className === 'CCSPlayerController') {
@@ -389,7 +431,7 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 		return null;
 	}
 
-	/** Get a human, bot, or TV controller by zero-based player slot. Requires EntityMode.ALL. */
+	/** Get a human, bot, or TV controller by zero-based player slot. Requires an entity mode with players. */
 	getPlayerBySlot(slot: number): Player | null {
 		if (!Number.isInteger(slot) || slot < 0 || slot >= 0xff) return null;
 		return this.getPlayer(slot + 1);
@@ -403,7 +445,7 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 		return null;
 	}
 
-	/** Get a SmokeHelper by smoke-grenade-projectile entity ID. Requires EntityMode.ALL. */
+	/** Get a SmokeHelper by smoke-grenade-projectile entity ID. Requires an entity mode with players. */
 	getSmoke(entityId: number): SmokeHelper | null {
 		const e = this.entities[entityId];
 		if (e && e.className === 'CSmokeGrenadeProjectile') {
@@ -412,7 +454,7 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 		return null;
 	}
 
-	/** All currently-active smoke clouds as SmokeHelper objects. Requires EntityMode.ALL. */
+	/** All currently-active smoke clouds as SmokeHelper objects. Requires an entity mode with players. */
 	get smokes(): SmokeHelper[] {
 		const result: SmokeHelper[] = [];
 		for (let i = 0; i < this.entities.length; i++) {
@@ -424,7 +466,7 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 		return result;
 	}
 
-	/** All player controller entities as Player helpers. Requires EntityMode.ALL. */
+	/** All player controller entities as Player helpers. Requires an entity mode with players. */
 	get playerControllers(): Player[] {
 		const result: Player[] = [];
 		for (let i = 0; i < this.entities.length; i++) {
@@ -440,7 +482,7 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 	 * Get a Player helper for a given CMsgPlayerInfo (e.g. an element from `parser.players`).
 	 * Uses the player slot and verifies the full userid against the current roster, so
 	 * an old entry cannot resolve to a replacement connection. Supports bots and TV.
-	 * SteamID-only inputs retain the SteamID scan fallback. Requires EntityMode.ALL.
+	 * SteamID-only inputs retain the SteamID scan fallback. Requires an entity mode with players.
 	 */
 	getPlayerByInfo(info: CMsgPlayerInfo | null | undefined): Player | null {
 		if (!info) return null;
@@ -467,7 +509,7 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 	/**
 	 * Get a Player helper by Steam account ID — the lower 32 bits of the SteamID64,
 	 * i.e. the trailing number in SteamID3 form (e.g. `918429678` from `[U:1:918429678]`).
-	 * Requires EntityMode.ALL. O(1) on cached entries, with a linear-scan fallback for
+	 * Requires an entity mode with players. O(1) on cached entries, with a linear-scan fallback for
 	 * controllers whose `m_steamID` was set after entity creation.
 	 */
 	getByAccountId(accountId: number): Player | null {
@@ -558,8 +600,19 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 	/** Re-exported type guard for narrowing entities */
 	static isEntityClass = isEntityClass;
 
-	protected constructor(readonly _snappy: SnappyDecoder) {
+	/** @internal The options, resolved for parse sessions. */
+	readonly _sessionOptions: SessionOptions;
+	/** The entity mode given to the constructor (`EntityMode.NONE` when omitted). */
+	readonly entityMode: EntityModeValue;
+
+	protected constructor(
+		readonly _snappy: SnappyDecoder,
+		options?: ReaderOptions
+	) {
 		super();
+		this._sessionOptions = resolveReaderOptions(options);
+		this.entityMode = options?.entities ?? EntityMode.NONE;
+		if (options?.smokeDensityThreshold !== undefined) this.smokeDensityThreshold = options.smokeDensityThreshold;
 		this.on('newListener', () => {
 			this._listenerEpoch++;
 		});
@@ -768,44 +821,42 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 		}
 	}
 
-	protected assertCanParse(opts: ParseOptions) {
+	protected assertCanParse() {
 		if (this._hasEnded) throw new Error('Demo has already been parsed');
 		if (this._parsing) throw new Error('Demo parsing is already in progress');
-		ParseSession.validateOptions(opts?.entities ?? EntityMode.NONE, opts);
 	}
 
 	/** Parse a raw demo or sequential stream to completion, unless paused or cancelled. */
-	async parseDemo(source: DemoInput, opts: ParseOptions = {}): Promise<ParseOutcome> {
-		this.assertCanParse(opts);
-		if (source instanceof Blob) return this.parseSeekable(blobDemoSource(source), opts);
+	async parseDemo(source: DemoInput): Promise<ParseOutcome> {
+		assertNoCallOptions(arguments);
+		this.assertCanParse();
+		if (source instanceof Blob) return this.parseSeekable(blobDemoSource(source));
 		if (source instanceof Uint8Array)
-			return this.parseSeekable(
-				{
-					size: source.length,
-					async read(offset, length, signal) {
-						signal?.throwIfAborted();
-						return source.slice(offset, offset + length);
-					}
-				},
-				opts
-			);
-		if (source && 'read' in source && typeof source.read === 'function') return this.parseSeekable(source, opts);
+			return this.parseSeekable({
+				size: source.length,
+				async read(offset, length, signal) {
+					signal?.throwIfAborted();
+					return source.slice(offset, offset + length);
+				}
+			});
+		if (source && 'read' in source && typeof source.read === 'function') return this.parseSeekable(source);
 		if (!source || !('getReader' in source) || typeof source.getReader !== 'function')
 			throw new TypeError('Expected demo bytes, Blob, DemoByteSource or ReadableStream<Uint8Array>');
-		return this.parseSource(() => source.getReader(), opts);
+		return this.parseSource(() => source.getReader());
 	}
 
 	/** Runtime adapters supply a reader directly, without an extra Web Stream queue. */
-	protected parseSource(source: Uint8Array | (() => DemoStreamReader), opts: ParseOptions) {
-		this.assertCanParse(opts);
-		this._seekIndexLimits = opts;
+	protected parseSource(source: Uint8Array | (() => DemoStreamReader)) {
+		this.assertCanParse();
+		this._seekIndexLimits = this._sessionOptions;
 		this._parsing = true;
 		this._parseStartTime = performance.now();
-		return this._parse(source, opts);
+		return this._parse(source);
 	}
 
-	private async _parse(source: Uint8Array | (() => DemoStreamReader), opts: ParseOptions): Promise<ParseOutcome> {
-		const entityMode = opts.entities ?? EntityMode.NONE;
+	private async _parse(source: Uint8Array | (() => DemoStreamReader)): Promise<ParseOutcome> {
+		const opts = this._sessionOptions;
+		const entityMode = opts.storage;
 		this._directWriteMode = true;
 		this.gameEvents.entityMode = entityMode;
 		let reachedEOF = false;
@@ -910,10 +961,12 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 	 * For finer-grained control (live `sync`/`fragment`/`tailTick` inspection,
 	 * separate start/run, stop), construct `HttpBroadcastReader` directly.
 	 *
+	 * Entities, message settings and the decryption key come from the reader's constructor
+	 * options; `opts` holds only transport options.
+	 *
 	 * @example
-	 * await parser.parseHttpBroadcast('https://relay.example.com/match/', {
-	 *   entities: EntityMode.ALL
-	 * });
+	 * const parser = new DemoReader({ entities: EntityMode.GAMEPLAY });
+	 * await parser.parseHttpBroadcast('https://relay.example.com/match/', { deltaThrottle: 500 });
 	 */
 	async parseHttpBroadcast(baseUrl: string, opts: HttpBroadcastOptions = {}): Promise<BroadcastOutcome> {
 		const reader = new HttpBroadcastReader(this, baseUrl, opts);
@@ -926,13 +979,10 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 	 * to the parser's emit queue and direct-write entity tracking. Throws if a
 	 * previous parse already ended on this DemoReader.
 	 */
-	_attachBroadcastSession(
-		opts: { entities?: EntityMode } & ParseSessionOptions = {},
-		onCancel?: () => void,
-		onEnd?: () => void
-	): ParseSession {
-		this.assertCanParse(opts);
-		const entityMode = opts.entities ?? EntityMode.NONE;
+	_attachBroadcastSession(onCancel?: () => void, onEnd?: () => void): ParseSession {
+		this.assertCanParse();
+		const opts = this._sessionOptions;
+		const entityMode = opts.storage;
 		const session = ParseSession.forBroadcast(entityMode, this._emitQueue, this, opts);
 		this._parsing = true;
 		this._cancelBroadcast = onCancel;

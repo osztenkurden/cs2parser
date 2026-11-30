@@ -12,7 +12,9 @@ self.onmessage = async ({ data }) => {
 	try {
 		if (data.type === 'init') {
 			const { DemoReader, EntityMode } = await import(data.entry);
-			reader = new DemoReader();
+			// v3 takes a mode object in the constructor; v2 a number per parse, where ALL stored the gameplay classes.
+			const v3 = typeof EntityMode.GAMEPLAY === 'object';
+			reader = v3 ? new DemoReader({ entities: EntityMode.GAMEPLAY }) : new DemoReader();
 			if (data.index) reader.setSeekIndex(data.index);
 			if (data.schema) {
 				const constructors = new Map(
@@ -56,7 +58,7 @@ self.onmessage = async ({ data }) => {
 			reader.gameEvents.on('player_death', () => {
 				if (active) deaths++;
 			});
-			parsing = reader.parseDemo(data.bytes, { entities: EntityMode.ALL });
+			parsing = v3 ? reader.parseDemo(data.bytes) : reader.parseDemo(data.bytes, { entities: EntityMode.ALL });
 			void parsing.then(
 				() => fail?.(new Error('Parser ended before interval boundary')),
 				error => fail?.(error)

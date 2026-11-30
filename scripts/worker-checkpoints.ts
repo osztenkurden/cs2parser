@@ -1,6 +1,7 @@
 import type { DemoReader } from '../src/index.js';
+import type { BaseDemoReader } from '../src/parser/base.js';
 import { ParseSession } from '../src/parser/entities/parseSession.js';
-import { EntityMode } from '../src/parser/entities/types.js';
+import { Storage } from '../src/parser/entities/entityMode.js';
 import { estimateCheckpointBytes } from '../src/replay/memory.js';
 
 export interface MetadataFrame {
@@ -17,12 +18,13 @@ export function prepareWorkerCheckpoints(
 	frames: readonly MetadataFrame[],
 	requested: ReadonlySet<number>
 ) {
-	const reader = new Reader();
+	// Internals: the public reader type hides them. Storage.NONE is 0, as v2's numeric EntityMode.NONE.
+	const reader = new Reader() as unknown as BaseDemoReader;
 	reader._silent = true;
-	reader.gameEvents.entityMode = EntityMode.NONE;
+	reader.gameEvents.entityMode = Storage.NONE;
 	const session = new ParseSession(
 		new Uint8Array(16),
-		EntityMode.NONE,
+		Storage.NONE,
 		queue => {
 			try {
 				for (const [event, value] of queue) reader.emit(event, value as never);

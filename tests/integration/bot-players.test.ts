@@ -5,7 +5,7 @@ import { DemoReader, EntityMode, type Player } from '../../src/index.js';
 const demoPath = process.env.CS2_BOT_DEMO_PATH ?? 'tests/fixtures/bot_gameplay.dem';
 
 describe.skipIf(!existsSync(demoPath))('bot gameplay fixture', () => {
-	const reader = new DemoReader();
+	const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 	const scores = new Map<number, { kills: number; deaths: number; assists: number }>();
 	let botRoles = 0;
 	let unresolvedRoles = 0;
@@ -59,7 +59,7 @@ describe.skipIf(!existsSync(demoPath))('bot gameplay fixture', () => {
 			const player = reader.getPawn(shot.player & 0x7ff)?.controller;
 			if (player?.isBot) botShotMessages++;
 		});
-		const end = await reader.parseDemo(demoPath, { entities: EntityMode.ALL });
+		const end = await reader.parseDemo(demoPath);
 		expect(end).toEqual({ status: 'complete' });
 	}, 300000);
 

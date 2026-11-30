@@ -1668,7 +1668,9 @@
 				self.onmessage = async ({ data: { file, apiURL } }) => {
 					try {
 						const { DemoReader, EntityMode } = await import(apiURL);
-						const parser = new DemoReader(),
+						// The embedded bundle may predate v3, which moved parse options to the constructor.
+						const v3 = typeof EntityMode.GAMEPLAY === 'object';
+						const parser = v3 ? new DemoReader({ entities: EntityMode.GAMEPLAY }) : new DemoReader(),
 							captures = new Map();
 						let lastProgress = 0,
 							map = '',
@@ -1722,7 +1724,9 @@
 								}
 							}
 						});
-						const outcome = await parser.parseDemo(file.stream(), { entities: EntityMode.ALL });
+						const outcome = await (v3
+							? parser.parseDemo(file.stream())
+							: parser.parseDemo(file.stream(), { entities: EntityMode.ALL }));
 						if (outcome.status !== 'complete') throw Error('Demo parsing ended ' + outcome.status + '.');
 						const smokes = [...captures.values()].sort((a, b) => a.firstTick - b.firstTick);
 						self.postMessage(

@@ -27,7 +27,7 @@ bun examples/voicedata.ts path/to/demo.dem
 bun examples/broadcast.ts https://relay.example.com/match/ [event-descriptors.bin]
 ```
 
-The stream example accepts `path-stream`, `path-chunked` (`stream: false`), `buffer`, or `stream` as its first argument. Named message listeners enable their own decoding; no separate parse option is required.
+The stream example accepts `path-stream`, `buffer`, or `stream` as its first argument. Named message listeners enable their own decoding; no separate parse option is required.
 
 ## Smoke viewer
 

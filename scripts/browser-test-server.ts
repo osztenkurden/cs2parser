@@ -38,11 +38,17 @@ function encodeVarint(value: number): number[] {
 	return bytes;
 }
 
+/** The golden's v2 mode names as v3 modes: v2 ALL stored the default gameplay classes. */
+const ENTITY_MODES = {
+	NONE: EntityMode.NONE,
+	ONLY_GAME_RULES: EntityMode.GAME_RULES,
+	ALL: EntityMode.GAMEPLAY
+} as const satisfies Record<ParityMode, unknown>;
 const expected: Partial<Record<ParityMode, Promise<ParityResult>>> = {};
 async function serverResult(mode: ParityMode) {
-	const reader = new DemoReader();
+	const reader = new DemoReader({ entities: ENTITY_MODES[mode] });
 	const capture = captureParity(reader, mode);
-	const result = await reader.parseDemo(fixturePath, { entities: EntityMode[mode] });
+	const result = await reader.parseDemo(fixturePath);
 	if (result.status !== 'complete') throw new Error('Server fixture parse did not complete');
 	return capture.finish();
 }

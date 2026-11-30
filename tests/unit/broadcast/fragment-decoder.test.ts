@@ -1,15 +1,17 @@
 import { describe, test, expect } from 'bun:test';
 import { ParseSession } from '../../../src/parser/entities/parseSession.js';
-import { EntityMode, type EventQueue } from '../../../src/parser/entities/types.js';
+import type { EventQueue } from '../../../src/parser/entities/types.js';
+import { Storage } from '../../../src/parser/entities/entityMode.js';
+import type { BaseDemoReader } from '../../../src/parser/base.js';
 import { DemoReader } from '../../../src/parser/index.js';
 import { EDemoCommands } from '../../../src/ts-proto/demo.js';
 import { buildFragment } from './helpers.js';
 
 function makeSession(): { session: ParseSession; events: EventQueue } {
 	const events: EventQueue = [];
-	const parser = new DemoReader();
+	const parser = new DemoReader() as unknown as BaseDemoReader;
 	const session = ParseSession.forBroadcast(
-		EntityMode.NONE,
+		Storage.NONE,
 		q => {
 			for (const e of q) events.push(e);
 			q.length = 0;
@@ -138,8 +140,8 @@ describe('ParseSession.pushBroadcastFragment', () => {
 
 describe('ParseSession.forBroadcast', () => {
 	test('refuses pushChunk', () => {
-		const parser = new DemoReader();
-		const session = ParseSession.forBroadcast(EntityMode.NONE, () => {}, parser);
+		const parser = new DemoReader() as unknown as BaseDemoReader;
+		const session = ParseSession.forBroadcast(Storage.NONE, () => {}, parser);
 		expect(() => session.pushChunk(Buffer.alloc(16))).toThrow(/broadcast/);
 	});
 });

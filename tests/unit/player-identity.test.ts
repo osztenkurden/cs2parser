@@ -1,10 +1,14 @@
 import { describe, expect, test } from 'bun:test';
-import { DemoReader } from '../../src/index.js';
-import { annotateGameEvent } from '../../src/helpers/eventAnnotation.js';
+import { DemoReader, EntityMode, type GameplayMode } from '../../src/index.js';
+import { annotateGameEvent as annotate } from '../../src/helpers/eventAnnotation.js';
+import type { BaseDemoReader } from '../../src/parser/base.js';
 import { parseStringTable } from '../../src/parser/stringtables.js';
 import type { CMsgPlayerInfo } from '../../src/ts-proto/networkbasetypes.js';
 
-function controller(reader: DemoReader, slot: number, steamId = 0n) {
+const annotateGameEvent = (reader: DemoReader<GameplayMode>, name: string, event: Record<string, any>) =>
+	annotate(reader as unknown as BaseDemoReader, name, event);
+
+function controller(reader: DemoReader<GameplayMode>, slot: number, steamId = 0n) {
 	reader.entities[slot + 1] = {
 		className: 'CCSPlayerController',
 		classId: 1,
@@ -25,13 +29,13 @@ function userinfo(reader: DemoReader, event: 'createstringtable' | 'updatestring
 
 describe('player identity', () => {
 	test('getPlayerByInfo returns null for missing info or identifiers', () => {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		controller(reader, 0);
 		for (const info of [null, undefined, {}]) expect(reader.getPlayerByInfo(info)).toBeNull();
 	});
 
 	test.each(['0', '90071996842377308'])('bots resolve with userinfo steamid %s and duplicate names', steamid => {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		const first = controller(reader, 2);
 		const second = controller(reader, 3);
 		userinfo(reader, 'createstringtable', [
@@ -51,7 +55,7 @@ describe('player identity', () => {
 	});
 
 	test('slot zero is a player, and TV is distinct from gameplay bots', () => {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		const human = controller(reader, 0, 76561198277347755n);
 		const tv = controller(reader, 1);
 		userinfo(reader, 'createstringtable', [
@@ -69,7 +73,7 @@ describe('player identity', () => {
 	});
 
 	test('account zero never resolves to a bot or TV controller', () => {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		controller(reader, 0);
 		controller(reader, 1);
 		const human = controller(reader, 2, 76561198277347755n);
@@ -81,7 +85,7 @@ describe('player identity', () => {
 	});
 
 	test('slot reuse rejects old full userIDs even when names and SteamIDs are identical', () => {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		const player = controller(reader, 2);
 		const oldInfo = { userid: 258, steamid: '0', name: 'Same name', fakeplayer: true };
 		userinfo(reader, 'createstringtable', [oldInfo]);
@@ -99,7 +103,7 @@ describe('player identity', () => {
 	});
 
 	test('clearing string tables invalidates roster lookups until userinfo arrives again', () => {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		const player = controller(reader, 2);
 		const info = { userid: 258, fakeplayer: true };
 		userinfo(reader, 'createstringtable', [info]);
@@ -116,7 +120,7 @@ describe('player identity', () => {
 	test.each(['createstringtable', 'updatestringtable'] as const)(
 		'%s does not put invalid userinfo in slot zero',
 		event => {
-			const reader = new DemoReader();
+			const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 			const info = { userid: 0, name: 'Human' };
 			userinfo(reader, 'createstringtable', [info]);
 			userinfo(reader, event, [{ name: 'Missing userid' }, { userid: -1 }, { userid: 255 }]);
@@ -127,14 +131,14 @@ describe('player identity', () => {
 	test.each([-1, -256, 255, 65535, NaN, 0.5, undefined])(
 		'invalid event userid %s never aliases slot zero',
 		userid => {
-			const reader = new DemoReader();
+			const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 			controller(reader, 0);
 			expect(annotateGameEvent(reader, 'weapon_fire', { userid }).player).toBeNull();
 		}
 	);
 
 	test('slot lookup rejects invalid slots and non-controller entities', () => {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		controller(reader, 0);
 		for (const slot of [-1, 255, 256, NaN, 0.5]) expect(reader.getPlayerBySlot(slot)).toBeNull();
 		reader.entities[2] = { className: 'CCSPlayerPawn', classId: 2, entityType: 0, properties: {} };
@@ -143,7 +147,7 @@ describe('player identity', () => {
 	});
 
 	test('annotations work before userinfo arrives', () => {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		const player = controller(reader, 2);
 		expect(player.userInfo).toBeNull();
 		expect(annotateGameEvent(reader, 'weapon_fire', { userid: 2, userid_pawn: (8 << 11) | 102 }).player).toBe(
@@ -153,7 +157,7 @@ describe('player identity', () => {
 	});
 
 	test('delayed damage still resolves its attacker after the player changes pawn', () => {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		const attacker = controller(reader, 2);
 		const victim = controller(reader, 3);
 		const event = annotateGameEvent(reader, 'player_hurt', {
@@ -169,7 +173,7 @@ describe('player identity', () => {
 });
 
 test('Steam ID conversion follows value changes, property replacement, and entity deletion', () => {
-	const reader = new DemoReader();
+	const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 	const player = controller(reader, 0, 9007199254740993n);
 	expect(player.steamId).toBe('9007199254740993');
 	expect(player.steamId).toBe('9007199254740993');

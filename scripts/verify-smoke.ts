@@ -26,7 +26,7 @@ if (!demoArg || !outputArg || Boolean(radarPath) !== Boolean(overviewPath)) {
 }
 const demo = resolve(demoArg),
 	output = resolve(outputArg);
-const reader = new DemoReader();
+const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 const captures = new Map<object, Capture>();
 reader.on('tickend', () => {
 	for (let id = 0; id < reader.entities.length; id++) {
@@ -63,7 +63,7 @@ reader.on('tickend', () => {
 		}
 	}
 });
-const outcome = await reader.parseDemo(demo, { entities: EntityMode.ALL, stream: false });
+const outcome = await reader.parseDemo(demo);
 if (outcome.status !== 'complete') throw new Error(`Demo parse ${outcome.status}`);
 if ((reader.header?.patch_version ?? Infinity) <= 13963)
 	throw new Error('This comparison supports the modern smoke payload only (patch > 13963).');

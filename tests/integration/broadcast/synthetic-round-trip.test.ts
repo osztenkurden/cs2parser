@@ -2,9 +2,8 @@ import fs from 'fs';
 import { createHash } from 'node:crypto';
 import snappy from 'snappy';
 import { describe, test, expect } from 'bun:test';
-import { DemoReader } from '../../../src/index.js';
+import { DemoReader, EntityMode, type GameplayMode } from '../../../src/index.js';
 import { HttpBroadcastReader } from '../../../src/broadcast/index.js';
-import { EntityMode } from '../../../src/parser/entities/types.js';
 import { CDemoPacket, EDemoCommands } from '../../../src/ts-proto/demo.js';
 import { buildFragment, type BroadcastCommand } from '../../unit/broadcast/helpers.js';
 import { MockBroadcastFetcher, type FragmentResponse } from './mock-fetcher.js';
@@ -15,7 +14,7 @@ const demoAvailable = fs.existsSync(demoPath);
 // Replaying a prefix covers signon, FullPackets and several rounds; full-demo parity lives elsewhere.
 const LIMIT_TICK = 40000;
 
-const snapshot = (reader: DemoReader) =>
+const snapshot = (reader: DemoReader<GameplayMode>) =>
 	createHash('sha256')
 		.update(
 			canonicalize({
@@ -114,7 +113,7 @@ describe.skipIf(!demoAvailable)('synthetic broadcast round-trip', () => {
 		const lastTick = gameplayFrames.at(-1)!.tick;
 
 		// Baseline: the regular file path, stopped after the last replayed tick
-		const baseline = new DemoReader();
+		const baseline = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		const baselineEvents: string[] = [];
 		let baselineState: string | undefined;
 		baseline.gameEvents.on('round_start', () => baselineEvents.push('round_start'));
@@ -124,7 +123,7 @@ describe.skipIf(!demoAvailable)('synthetic broadcast round-trip', () => {
 			baselineState = snapshot(baseline);
 			baseline.cancel();
 		});
-		await baseline.parseDemo(demoPath, { entities: EntityMode.ALL });
+		await baseline.parseDemo(demoPath);
 		expect(baselineState).toBeDefined();
 		expect(baselineEvents.length).toBeGreaterThan(4);
 
@@ -147,14 +146,13 @@ describe.skipIf(!demoAvailable)('synthetic broadcast round-trip', () => {
 			}
 		});
 
-		const broadcastParser = new DemoReader();
+		const broadcastParser = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		const broadcastEvents: string[] = [];
 		broadcastParser.gameEvents.on('round_start', () => broadcastEvents.push('round_start'));
 		broadcastParser.gameEvents.on('round_end', () => broadcastEvents.push('round_end'));
 
 		const reader = new HttpBroadcastReader(broadcastParser, 'https://example.com/', {
 			fetcher,
-			entities: EntityMode.ALL,
 			deltaThrottle: 0
 		});
 

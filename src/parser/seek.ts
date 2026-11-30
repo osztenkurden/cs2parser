@@ -1,6 +1,7 @@
-import type { BaseDemoReader, ParseOptions } from './base.js';
+import type { BaseDemoReader, SessionOptions } from './base.js';
 import { ParseSession } from './entities/parseSession.js';
-import { EntityMode, type ParseOutcome } from './entities/types.js';
+import { Storage } from './entities/entityMode.js';
+import type { ParseOutcome } from './entities/types.js';
 import { UnusableCheckpointError, type DecoderCheckpoint } from './replayState.js';
 import type { DemoByteSource } from '../replay/source.js';
 import { estimateCheckpointBytes } from '../replay/memory.js';
@@ -17,6 +18,16 @@ export interface SeekLimits {
 	maxFrameBytes?: number;
 }
 export type SeekOutcome = { status: 'complete'; tick: number } | { status: 'incomplete' | 'cancelled' };
+
+/** Throw for an invalid seek limit. */
+export const validateSeekLimits = (limits: SeekLimits) => {
+	for (const [name, value] of [
+		['maxSeekBytes', limits.maxSeekBytes ?? 32 * 1024 * 1024],
+		['maxFullPackets', limits.maxFullPackets ?? 4096],
+		['maxFrameBytes', limits.maxFrameBytes ?? 64 * 1024 * 1024]
+	] as const)
+		if (!Number.isSafeInteger(value) || value < 1) throw new RangeError(`Invalid ${name}`);
+};
 interface Frame {
 	offset: number;
 	end: number;
@@ -243,22 +254,17 @@ export class SeekSession {
 	constructor(
 		private parser: BaseDemoReader,
 		source: DemoByteSource,
-		private options: ParseOptions,
+		private options: SessionOptions,
 		private createReader: () => BaseDemoReader
 	) {
 		if (!source || !Number.isSafeInteger(source.size) || source.size < 16 || typeof source.read !== 'function')
 			throw new TypeError('Expected a seekable raw demo source');
-		for (const [name, value] of [
-			['maxSeekBytes', options.maxSeekBytes ?? 32 * 1024 * 1024],
-			['maxFullPackets', options.maxFullPackets ?? 4096],
-			['maxFrameBytes', options.maxFrameBytes ?? 64 * 1024 * 1024]
-		] as const)
-			if (!Number.isSafeInteger(value) || value < 1) throw new RangeError(`Invalid ${name}`);
+		validateSeekLimits(options);
 		this.commands = new Commands(source, options.maxFrameBytes ?? 64 * 1024 * 1024);
-		this.session = this.makeSession(this.parser, this.options.entities ?? EntityMode.NONE);
+		this.session = this.makeSession(this.parser, this.options.storage);
 		this.parser._onInternal('cancel', this.onCancel);
 	}
-	private makeSession(reader: BaseDemoReader, entities: EntityMode, restore?: DecoderCheckpoint) {
+	private makeSession(reader: BaseDemoReader, entities: Storage, restore?: DecoderCheckpoint) {
 		return new ParseSession(
 			new Uint8Array(16),
 			entities,
@@ -403,7 +409,7 @@ export class SeekSession {
 				options.signal?.throwIfAborted();
 				if (candidate && !checkpoint) continue;
 				this.parser._resetForSeek();
-				this.session = this.makeSession(this.parser, this.options.entities ?? EntityMode.NONE, checkpoint);
+				this.session = this.makeSession(this.parser, this.options.storage, checkpoint);
 				this.offset = checkpoint?.offset ?? 16;
 				try {
 					let activeTick = checkpoint?.previousTick ?? -1;
@@ -471,8 +477,8 @@ export class SeekSession {
 	private async metadataAt(location: Location, signal?: AbortSignal): Promise<DecoderCheckpoint | undefined> {
 		const reader = this.createReader();
 		reader._silent = true;
-		reader.gameEvents.entityMode = EntityMode.NONE;
-		const session = this.makeSession(reader, EntityMode.NONE, this.seed);
+		reader.gameEvents.entityMode = Storage.NONE;
+		const session = this.makeSession(reader, Storage.NONE, this.seed);
 		let offset = this.seed?.offset ?? 16;
 		try {
 			while (offset <= location.offset) {

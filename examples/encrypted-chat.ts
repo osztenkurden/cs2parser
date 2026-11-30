@@ -9,13 +9,13 @@ if (!demoPath) {
 }
 
 const decryptionKey = extractPublicEncryptionKey(readFileSync(infoPath));
-const reader = new DemoReader();
+const reader = new DemoReader({ decryptionKey });
 reader.on('chat', message => {
 	const sender = message.playerInfo?.name;
 	console.log(`[${reader.currentTick}] ${sender ?? 'server'}: ${message.text}`);
 });
 reader.on('debug', message => console.error(message));
-const result = await reader.parseDemo(demoPath, { decryptionKey });
+const result = await reader.parseDemo(demoPath);
 if (result.status !== 'complete') {
 	console.error('Demo parsing did not complete:', result);
 	process.exitCode = 1;

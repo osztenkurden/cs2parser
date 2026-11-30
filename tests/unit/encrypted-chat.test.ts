@@ -1,6 +1,6 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 import { BinaryWriter } from '@bufbuild/protobuf/wire';
-import { DemoReader, decodeEncryptionKey, extractPublicEncryptionKey, type ParseOptions } from '../../src/index.js';
+import { DemoReader, decodeEncryptionKey, extractPublicEncryptionKey, type ReaderOptions } from '../../src/index.js';
 import { DemoReader as BrowserDemoReader } from '../../src/browser.js';
 import { EncryptedMessageDecoder } from '../../src/encryption/encryptedMessage.js';
 import { IceKey } from '../../src/encryption/ice.js';
@@ -9,7 +9,8 @@ import { EBaseUserMessages } from '../../src/ts-proto/usermessages.js';
 import { EDemoCommands } from '../../src/ts-proto/demo.js';
 import { bytesField, demoFile, demoFrame, networkPacket } from '../helpers/demo.js';
 import { ParseSession } from '../../src/parser/entities/parseSession.js';
-import { EntityMode } from '../../src/index.js';
+import { Storage } from '../../src/parser/entities/entityMode.js';
+import type { BaseDemoReader } from '../../src/parser/base.js';
 import { buildFragment } from './broadcast/helpers.js';
 import { encryptedChatCiphertext } from '../helpers/encryptedChat.js';
 
@@ -118,7 +119,7 @@ describe('CS2 encrypted message envelope', () => {
 
 describe('encrypted chat event dispatch', () => {
 	test.each([DemoReader, BrowserDemoReader])('decrypts through server and browser readers', async Reader => {
-		const reader = new Reader();
+		const reader = new Reader({ decryptionKey: key });
 		const texts: string[] = [];
 		const named: string[] = [];
 		const raw: { id: number; bytes: Uint8Array }[] = [];
@@ -126,8 +127,7 @@ describe('encrypted chat event dispatch', () => {
 		reader.on('UM_SayText2', m => named.push(m.param2!));
 		reader.on('anymessage', m => raw.push(m));
 		const result = await reader.parseDemo(
-			demo(encryptedBody(chatCipher('First')), encryptedBody(chatCipher('Second'))),
-			{ decryptionKey: key }
+			demo(encryptedBody(chatCipher('First')), encryptedBody(chatCipher('Second')))
 		);
 		expect(result).toEqual({ status: 'complete' });
 		expect(texts).toEqual(['First', 'Second']);
@@ -136,7 +136,7 @@ describe('encrypted chat event dispatch', () => {
 		expect(raw[1]!.bytes).toEqual(sayText2('First'));
 	});
 	test('supports encrypted SayText, named listeners alone, and unknown raw inner messages', async () => {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ decryptionKey: key });
 		const texts: string[] = [];
 		const ids: number[] = [];
 		reader.on('UM_SayText', m => texts.push(m.text!));
@@ -145,25 +145,23 @@ describe('encrypted chat event dispatch', () => {
 			{ id: 117, body: sayText('Hello') },
 			{ id: 999, body: Uint8Array.of(1, 2, 3) }
 		];
-		await reader.parseDemo(demo(...packets.map(p => encryptedBody(envelope(networkPacket([p]))))), {
-			decryptionKey: key
-		});
+		await reader.parseDemo(demo(...packets.map(p => encryptedBody(envelope(networkPacket([p]))))));
 		expect(texts).toEqual(['Hello']);
 		expect(ids).toEqual([78, 117, 78, 999]);
 	});
 	test.each([{}, { decryptionKey: key, svc_EncryptedData: false }, { decryptionKey: key, UM_SayText2: false }])(
 		'respects missing keys and explicit decode overrides %j',
-		async (opts: ParseOptions) => {
-			const reader = new DemoReader();
+		async (opts: ReaderOptions) => {
+			const reader = new DemoReader(opts);
 			let count = 0;
 			reader.on('chat', () => count++);
-			const result = await reader.parseDemo(demo(encryptedBody(chatCipher())), opts);
+			const result = await reader.parseDemo(demo(encryptedBody(chatCipher())));
 			expect(result).toEqual({ status: 'complete' });
 			expect(count).toBe(0);
 		}
 	);
 	test('private envelopes, malformed ciphertext, and corrupt protobuf do not abort gameplay', async () => {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ decryptionKey: key });
 		const texts: string[] = [];
 		const debug: string[] = [];
 		reader.on('chat', m => texts.push(m.text));
@@ -171,8 +169,7 @@ describe('encrypted chat event dispatch', () => {
 		const corrupt = encryptedBody(new Uint8Array(9));
 		const malformed = encryptedBody(envelope(networkPacket([{ id: 118, body: Uint8Array.of(42, 255) }])));
 		const result = await reader.parseDemo(
-			demo(encryptedBody(chatCipher('Private'), 1), corrupt, corrupt, malformed, encryptedBody(chatCipher('OK'))),
-			{ decryptionKey: key }
+			demo(encryptedBody(chatCipher('Private'), 1), corrupt, corrupt, malformed, encryptedBody(chatCipher('OK')))
 		);
 		expect(result).toEqual({ status: 'complete' });
 		expect(texts).toEqual(['OK']);
@@ -182,12 +179,12 @@ describe('encrypted chat event dispatch', () => {
 		const reader = new DemoReader();
 		const mutableKey = Uint8Array.from(key);
 		const session = ParseSession.forBroadcast(
-			EntityMode.NONE,
+			Storage.NONE,
 			queue => {
 				for (const [event, data] of queue) reader.emit(event, data as never);
 				queue.length = 0;
 			},
-			reader,
+			reader as unknown as BaseDemoReader,
 			{ decryptionKey: mutableKey }
 		);
 		mutableKey.fill(0); // Session owns its key snapshot.

@@ -7,7 +7,7 @@ import { loadBundledEventDescriptors } from '../../broadcast/defaultEventDescrip
 import type { _GameEventsArguments, EventWithName, GameEventsArguments } from './eventTypes.js';
 import type { BaseDemoReader as DemoReader } from '../base.js';
 import { annotateGameEvent } from '../../helpers/eventAnnotation.js';
-import { EntityMode } from '../entities/types.js';
+import { Storage } from '../entities/entityMode.js';
 import type { WinRoundReason } from '../../helpers/gameRules.js';
 import { TypedEventEmitter } from './typedEmitter.js';
 
@@ -30,7 +30,7 @@ const indexDescriptors = (list: CMsgSource1LegacyGameEventList) =>
 	);
 
 /**
- * Events the equipment reconciler reads out of the queue. Under `EntityMode.ALL` they
+ * Events the equipment reconciler reads out of the queue. When entities are stored they
  * are decoded even with no listeners, because reconstruction of one event name
  * depends on native events of another. Other modes never run the reconciler, so
  * they fall back to the normal "no listener, no work" rule.
@@ -56,7 +56,7 @@ export class GameEvents extends TypedEventEmitter<GameEventsArguments> {
 
 	private eventQueue: EventWithName[keyof _GameEventsArguments][] = [];
 
-	private _entityMode: EntityMode = EntityMode.NONE;
+	private _entityMode: Storage = Storage.NONE;
 	private _lastRoundStartCount: number | undefined = undefined;
 	private _lastRoundEndCount: number | undefined = undefined;
 	/** A real event list arrived, or a missing one was already handled. */
@@ -103,7 +103,7 @@ export class GameEvents extends TypedEventEmitter<GameEventsArguments> {
 		this._demoReader?.emit('debug', 'Game events arrived before the event list; using the bundled event list');
 	}
 
-	set entityMode(value: EntityMode) {
+	set entityMode(value: Storage) {
 		this._entityMode = value;
 	}
 
@@ -121,12 +121,12 @@ export class GameEvents extends TypedEventEmitter<GameEventsArguments> {
 			if (!descriptor?.name) return;
 
 			// Suppress raw round_start/round_end when entity parsing is active (synthetic versions will be emitted)
-			if (this._entityMode !== EntityMode.NONE && SYNTHETIC_EVENTS.has(descriptor.name)) return;
+			if (this._entityMode !== Storage.NONE && SYNTHETIC_EVENTS.has(descriptor.name)) return;
 
 			if (
 				this.listenerCount(descriptor.name as keyof _GameEventsArguments) === 0 &&
 				this.listenerCount('gameEvent') === 0 &&
-				!(this._entityMode === EntityMode.ALL && EQUIPMENT_INPUT_EVENTS.has(descriptor.name))
+				!(this._entityMode === Storage.ENTITIES && EQUIPMENT_INPUT_EVENTS.has(descriptor.name))
 			) {
 				return;
 			}
@@ -147,7 +147,7 @@ export class GameEvents extends TypedEventEmitter<GameEventsArguments> {
 		demoReader._onInternal('tickend', () => {
 			for (const event of this.eventQueue) annotateGameEvent(this._demoReader, event.event_name, event);
 			const reconstructed =
-				this._entityMode === EntityMode.ALL ? demoReader._equipment.process(this.eventQueue) : [];
+				this._entityMode === Storage.ENTITIES ? demoReader._equipment.process(this.eventQueue) : [];
 			for (const event of this.eventQueue) {
 				this.emit(event.event_name as keyof GameEventsArguments, event);
 				this.emit('gameEvent', event.event_name as keyof _GameEventsArguments, event);
@@ -158,7 +158,7 @@ export class GameEvents extends TypedEventEmitter<GameEventsArguments> {
 				this.emit('gameEvent', event.event_name as keyof _GameEventsArguments, event as any);
 			}
 
-			if (this._entityMode !== EntityMode.NONE) {
+			if (this._entityMode !== Storage.NONE) {
 				this._checkSyntheticRoundEvents();
 			}
 		});

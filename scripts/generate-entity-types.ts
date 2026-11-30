@@ -13,6 +13,7 @@ import { fileURLToPath } from 'url';
 // Import parsing internals
 import { DemoReader } from '../src/parser/index.js';
 import { DecoderTypes, type Decoder } from '../src/parser/entities/constructorFields.js';
+import { isGameplayClass } from '../src/parser/entities/gameplayClasses.js';
 import { EntityMode } from '../src/index.js';
 import type { CDemoFileHeader } from '../src/ts-proto/demo.js';
 
@@ -78,12 +79,13 @@ type SnapshotData = {
 };
 
 async function collectFromDemo(demoPath: string): Promise<SnapshotData> {
-	const parser = new DemoReader();
+	// Every class, so every serializer is seen (types come from class info, not stored values).
+	const parser = new DemoReader({ entities: EntityMode.ALL });
 	let header = null as CDemoFileHeader | null;
 	parser.on('header', h => {
 		header = h;
 	});
-	const end = await parser.parseDemo(demoPath, { entities: EntityMode.ALL, stream: false });
+	const end = await parser.parseDemo(demoPath);
 	if (end.status !== 'complete') throw new Error('Demo parsing did not complete; refusing to generate entity types.');
 
 	// Build (fullPath → tsType) entries, collapsing container sub-fields into
@@ -423,6 +425,13 @@ function generateTypeScript(data: SnapshotData, demoName: string): string {
 	// Helper types — declared before TypedEntity so it can reference KnownClassName
 	lines.push('/** All known entity class names */');
 	lines.push('export type KnownClassName = keyof EntityTypeMap;');
+	lines.push('');
+	// Same definition as the runtime (src/parser/entities/gameplayClasses.ts), on the snapshot's own fields.
+	const gameplay = sortedEntities
+		.filter(([className, entity]) => isGameplayClass(className, Object.keys(entity.ownFields)))
+		.map(([className]) => JSON.stringify(className));
+	lines.push('/** Classes stored by every entity mode above `GAME_RULES` (players, weapons, projectiles, …). */');
+	lines.push(`export type GameplayClassName =\n\t| ${gameplay.join('\n\t| ')};`);
 	lines.push('');
 	lines.push('/** Get typed properties for a known entity class name */');
 	lines.push('export type EntityProperties<T extends KnownClassName> = Partial<EntityTypeMap[T]>;');

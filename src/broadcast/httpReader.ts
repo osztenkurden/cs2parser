@@ -1,6 +1,8 @@
-import type { BaseDemoReader as DemoReader } from '../parser/base.js';
-import { ParseSession, type ParseSessionOptions } from '../parser/entities/parseSession.js';
-import { EntityMode, type BroadcastOutcome } from '../parser/entities/types.js';
+import { assertNoCallOptions, type BaseDemoReader as DemoReader } from '../parser/base.js';
+import type { ParseSession } from '../parser/entities/parseSession.js';
+import type { BroadcastOutcome } from '../parser/entities/types.js';
+import type { CoreReader } from '../parser/readerTypes.js';
+import { messageRegistry } from '../parser/descriptors/index.js';
 import { asError } from '../parser/errors.js';
 import { CMsgSource1LegacyGameEventList } from '../ts-proto/gameevents.js';
 import { loadBundledEventDescriptors } from './defaultEventDescriptors.js';
@@ -43,9 +45,11 @@ const realClock: BroadcastClock = {
 		})
 };
 
-export interface HttpBroadcastOptions extends ParseSessionOptions {
-	/** Entity parsing mode (default: EntityMode.NONE). */
-	entities?: EntityMode;
+/**
+ * Transport options of one broadcast. Entities, message settings and the decryption key come from
+ * the `DemoReader` constructor.
+ */
+export interface HttpBroadcastOptions {
 	/** Custom fetcher; defaults to one built around `globalThis.fetch`. */
 	fetcher?: BroadcastFetcher;
 	/** @internal Overrides the time source behind the delta throttle. */
@@ -86,6 +90,9 @@ export interface HttpBroadcastOptions extends ParseSessionOptions {
 }
 
 export type BroadcastStartOutcome = { status: 'ready' } | BroadcastOutcome;
+
+/** v2 per-broadcast reader options, now constructor options of the DemoReader. */
+const READER_OPTIONS = ['entities', 'entityClasses', 'decryptionKey', 'pipeline'];
 
 const DEFAULTS = {
 	deltaRetryInterval: 1000,
@@ -135,8 +142,12 @@ export class HttpBroadcastReader {
 		this.stop();
 	};
 
-	constructor(parser: DemoReader, baseUrl: string, opts: HttpBroadcastOptions = {}) {
-		this.parser = parser;
+	constructor(parser: CoreReader | DemoReader, baseUrl: string, opts: HttpBroadcastOptions = {}) {
+		if (opts === null || typeof opts !== 'object') throw new TypeError('Broadcast options must be an object');
+		for (const key of Object.keys(opts))
+			if (READER_OPTIONS.includes(key) || Object.hasOwn(messageRegistry, key))
+				assertNoCallOptions([undefined, opts]);
+		this.parser = parser as DemoReader;
 		this.fetcher = opts.fetcher ?? createDefaultFetcher(baseUrl);
 		this.clock = opts.clock ?? realClock;
 		this.opts = opts;
@@ -177,9 +188,7 @@ export class HttpBroadcastReader {
 				);
 			}
 		}
-		this.session = this.parser._attachBroadcastSession(this.opts, this._onParserCancel, () =>
-			this._unhookListeners()
-		);
+		this.session = this.parser._attachBroadcastSession(this._onParserCancel, () => this._unhookListeners());
 		this._started = true;
 		this._starting = true;
 		try {

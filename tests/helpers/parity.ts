@@ -1,6 +1,7 @@
 /** Test-only, runtime-independent snapshot format. Changing it requires reviewing the master golden. */
 export const PARITY_TICKS = [1, 1024, 16384, 32768, 65536, 98304, 131072, 163840, 180000] as const;
 export const PARITY_CHUNK_SIZES = [4093, 64 * 1024, 1024 * 1024] as const;
+/** Release-golden mode names (v2 names; `ALL` is v2's default gameplay filter, v3 `EntityMode.GAMEPLAY`). */
 export const PARITY_MODES = ['NONE', 'ONLY_GAME_RULES', 'ALL'] as const;
 export type ParityMode = (typeof PARITY_MODES)[number];
 
@@ -71,7 +72,8 @@ export async function sha256(text: string): Promise<string> {
 interface ParityReader {
 	readonly currentTick: number;
 	readonly header: unknown;
-	readonly entities: readonly ({ className: string } | undefined)[];
+	/** Absent from the types of v3 readers without entities; the runtime always has it. */
+	readonly entities?: readonly ({ className: string } | undefined)[];
 	readonly players: readonly unknown[];
 	on(event: 'tickend', listener: (tick: number) => void): unknown;
 	on(event: 'gameevent', listener: (payload: unknown) => void): unknown;
@@ -105,7 +107,7 @@ export function captureParity(reader: ParityReader, mode: ParityMode, ticks: rea
 	let ends = 0;
 	let tickCount = 0;
 	const snapshot = (tick: number) => {
-		const entities = reader.entities.flatMap((entity, id) => (entity ? [{ id, ...entity }] : []));
+		const entities = (reader.entities ?? []).flatMap((entity, id) => (entity ? [{ id, ...entity }] : []));
 		const gameRules = entities.filter(entity => entity.className === 'CCSGameRulesProxy');
 		return {
 			tick,

@@ -45,7 +45,7 @@ if (rules) {
 }
 ```
 
-`parser.gameRules` is `null` until the first `CCSGameRulesProxy` entity appears. Available with `EntityMode.ALL` or `EntityMode.ONLY_GAME_RULES`.
+`parser.gameRules` is `null` until the first `CCSGameRulesProxy` entity appears. Available in every entity mode except `EntityMode.NONE`.
 
 | Property                    | Type                                                           | Description                                    |
 | --------------------------- | -------------------------------------------------------------- | ---------------------------------------------- |
@@ -136,8 +136,8 @@ function pawnHp(props: EntityProperties<'CCSPlayerPawn'>) {
 	return props['CCSPlayerPawn.m_iHealth'] ?? 0;
 }
 
-// `AnyEntity` is the slot type in `parser.entities[]` — known typed entities plus
-// `BaseEntity` for any class outside `EntityTypeMap`.
+// `parser.entities[]` slots follow the reader's mode: `TypedEntity` for stored classes,
+// `UnstoredEntity` (empty properties) for the rest. `AnyEntity` accepts every slot type.
 const slot: AnyEntity | undefined = parser.entities[0];
 ```
 
@@ -145,10 +145,12 @@ const slot: AnyEntity | undefined = parser.entities[0];
 
 If you need a helper for an entity class that isn't already wrapped (e.g. a weapon
 or grenade), extend the `EntityHelper<C>` base — you get a typed `entity` getter
-and a `prop` accessor for free:
+and a `prop` accessor for free. Its constructor takes a reader whose mode stores `C`:
+a helper for `CEnvSky` needs `EntityMode.gameplayWith(['CEnvSky'])` or `EntityMode.ALL`,
+and passing a `GAMEPLAY` reader is a type error.
 
 ```ts
-import { DemoReader, EntityHelper } from 'cs2parser';
+import { DemoReader, EntityHelper, EntityMode } from 'cs2parser';
 
 class C4 extends EntityHelper<'CC4'> {
 	get clipAmmo(): number {
@@ -156,7 +158,7 @@ class C4 extends EntityHelper<'CC4'> {
 	}
 }
 
-const parser = new DemoReader();
+const parser = new DemoReader({ entities: EntityMode.GAMEPLAY });
 // ... after parsing
 const c4Entities = parser.findEntities('CC4');
 for (const { entityId } of c4Entities) {

@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeAll } from 'bun:test';
-import { DemoReader, EntityMode } from '../../src/index.js';
+import { DemoReader, EntityMode, type GameplayMode } from '../../src/index.js';
 import fs from 'fs';
 
 const demoPath = process.env.CS2_DEMO_PATH ?? 'tests/fixtures/demo.dem';
@@ -9,14 +9,14 @@ const demoAvailable = fs.existsSync(demoPath);
 const CANCEL_TICK = 30000;
 
 describe.skipIf(!demoAvailable)('reserve ammo (m_pReserveAmmo field-naming collision)', () => {
-	let reader: DemoReader;
+	let reader: DemoReader<GameplayMode>;
 
 	beforeAll(async () => {
-		reader = new DemoReader();
+		reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		reader.on('tickend', () => {
 			if (reader.currentTick >= CANCEL_TICK) reader.cancel();
 		});
-		await reader.parseDemo(demoPath, { entities: EntityMode.ALL });
+		await reader.parseDemo(demoPath);
 	});
 
 	// Every live entity carrying a reserve-ammo field, with its class + the reserve keys present.

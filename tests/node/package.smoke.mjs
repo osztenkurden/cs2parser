@@ -26,8 +26,8 @@ try {
 	demo.writeUInt32LE(demo.length - trailer.length, 8);
 	const path = join(directory, 'fixture.dem');
 	await writeFile(path, demo);
-	const seekReader = new DemoReader();
-	const seekParsing = seekReader.parseDemo(await fileDemoSource(path), { entities: EntityMode.NONE });
+	const seekReader = new DemoReader({ entities: EntityMode.NONE });
+	const seekParsing = seekReader.parseDemo(await fileDemoSource(path));
 	await seekReader.pause();
 	assert.deepEqual(await seekReader.seekTo(0), { status: 'incomplete' });
 
@@ -37,7 +37,9 @@ try {
 		assert.deepEqual(await reader.parseDemo(source), { status: 'complete' });
 		assert.equal(reader.header.map_name, 'de_nuke');
 	}
-	assert.deepEqual(await new DemoReader().parseDemo(path, { stream: false }), { status: 'complete' });
+	// v3: options belong to the constructor; per-call options reject without parsing.
+	await assert.rejects(new DemoReader().parseDemo(path, {}), /DemoReader constructor/);
+	assert.throws(() => new DemoReader({ stream: false }), TypeError);
 	for (const emitClose of [false, true]) {
 		let requested;
 		const reading = new Promise(resolve => {
@@ -112,8 +114,8 @@ try {
 		worker.terminate();
 		assert.deepEqual([records.count, records.jobEnds, packets.byteLength], [0, [], 1]);
 	} else {
-		await assert.rejects(
-			new DemoReader().parseDemo(demo, { entities: EntityMode.ALL, pipeline: true }),
+		assert.throws(
+			() => new DemoReader({ entities: EntityMode.GAMEPLAY, pipeline: true }),
 			/--experimental-web-worker/
 		);
 	}

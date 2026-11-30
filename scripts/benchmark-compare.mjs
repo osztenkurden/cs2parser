@@ -28,10 +28,13 @@ const paths = [demo, ...['--cases', '--json', '--markdown'].map(k => options.get
 );
 if (new Set(paths).size !== paths.length) throw new Error('Demo, cases, JSON and Markdown paths must be distinct');
 
-const modes = ['NONE', 'ONLY_GAME_RULES', 'ALL'];
+// v3 mode names. ONLY_GAME_RULES is the v2 spelling of GAME_RULES. ALL stores every class; the v2
+// ALL workload (its default gameplay class filter) is GAMEPLAY.
+const modes = ['NONE', 'GAME_RULES', 'GAMEPLAY', 'ALL'];
+const modeAliases = { ONLY_GAME_RULES: 'GAME_RULES' };
 const defaults = [
 	...modes.map(mode => [mode, 'path-stream']),
-	...['buffer', 'stream', 'stream-large', 'web-stream'].map(m => ['ALL', m])
+	...['buffer', 'stream', 'stream-large', 'web-stream'].map(m => ['GAMEPLAY', m])
 ];
 const config = options.has('--cases')
 	? JSON.parse(readFileSync(options.get('--cases'), 'utf8'))
@@ -56,10 +59,11 @@ const cases = input.map((c, i) => {
 			`Case ${i + 1}: name, runtime (executable) and entry (module specifier) must be nonempty strings`
 		);
 	}
-	const { name, runtime, entry, method, mode, subscriptions = 'death' } = c;
+	const { name, runtime, entry, method, subscriptions = 'death' } = c;
 	if (!['path-stream', 'path-sync', 'buffer', 'stream', 'stream-large', 'web-stream'].includes(method))
 		throw new Error(`${name}: invalid method`);
-	if (!modes.includes(mode)) throw new Error(`${name}: invalid mode (use NONE, ONLY_GAME_RULES or ALL)`);
+	const mode = Object.hasOwn(modeAliases, c.mode) ? modeAliases[c.mode] : c.mode;
+	if (!modes.includes(mode)) throw new Error(`${name}: invalid mode (use NONE, GAME_RULES, GAMEPLAY or ALL)`);
 	if (!['none', 'death', 'all'].includes(subscriptions)) throw new Error(`${name}: invalid subscriptions`);
 	if (names.has(name)) throw new Error(`Duplicate case name: ${name}`);
 	names.add(name);
@@ -157,7 +161,8 @@ const markdown = [
 	'Throughput: mean / **median**, higher is better; 1 MB = 1,000,000 bytes. Other columns show medians; full mean/min/max statistics are available with `--json`.',
 	'Memory is process-wide; peak RSS includes imports/setup.',
 	'`path-stream` uses the seekable file driver; `stream-large` uses a Node stream with 4 MiB chunks.',
-	'Legacy `path-sync` passes `stream: false`, which current parsers ignore; it is not a separate I/O strategy.',
+	'Legacy `path-sync` passes `stream: false` to v2 builds, which ignore it; it is not a separate I/O strategy.',
+	'Modes: `GAMEPLAY` is the v2 `ALL` workload; `ALL` stores every class (v2: `ALL` with `entityClasses: "all"`).',
 	'',
 	'| Case | Throughput (MB/s) | Time (ms) | RSS (MiB) | Peak RSS (MiB) | Heap (MiB) | Entities |',
 	'| --- | ---: | ---: | ---: | ---: | ---: | ---: |',

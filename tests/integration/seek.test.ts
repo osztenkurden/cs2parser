@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
 import { createReadStream, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { DemoReader, EntityMode, Player, fileDemoSource } from '../../src/index.js';
+import { DemoReader, EntityMode, Player, fileDemoSource, type GameplayMode } from '../../src/index.js';
 import { pausedParser, oneTick } from '../helpers/pausedParser.js';
 import { canonicalize } from '../helpers/parity.js';
 const path = process.env.CS2_DEMO_PATH ?? 'tests/fixtures/demo.dem';
 const hash = (value: unknown) => createHash('sha256').update(canonicalize(value)).digest('hex');
-const state = (reader: DemoReader) =>
+const state = (reader: DemoReader<GameplayMode>) =>
 	hash({
 		entities: Object.entries(reader.entities).filter(([, entity]) => entity !== undefined),
 		players: reader.players,
@@ -37,7 +37,7 @@ test.skipIf(!existsSync(path))(
 	'seek matches sequential state/events at round boundaries, FullPackets, deletion/recreation, death and smoke ticks',
 	async () => {
 		const source = await fileDemoSource(path);
-		const probe = new DemoReader();
+		const probe = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		const starts: number[] = [];
 		const ends: number[] = [];
 		let death = -1,
@@ -59,7 +59,7 @@ test.skipIf(!existsSync(path))(
 			if (smoke < 0 && probe.smokes.some(s => s.entity)) smoke = tick;
 			if (tick >= LIMIT_TICK) probe.cancel();
 		});
-		await probe.parseDemo(createReadStream(path), { entities: EntityMode.ALL });
+		await probe.parseDemo(createReadStream(path));
 		// Byte offset of the last FullPacket before the limit bounds how much a seek may read.
 		const limitBytes = Math.max(...Object.values(probe.getSeekIndex()));
 		const { reader, parsing } = await pausedParser(source);
@@ -84,7 +84,7 @@ test.skipIf(!existsSync(path))(
 		const lastWanted = Math.max(...targets) + 2;
 		const wanted = (tick: number) => targets.some(t => tick >= Math.max(0, t - 1) && tick <= t + 2);
 		const expected = new Map<number, { state: string; events: string }>();
-		const sequential = new DemoReader();
+		const sequential = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		let events: unknown[] = [];
 		sequential.gameEvents.on('gameEvent', (name, event) => events.push([name, eventData(event)]));
 		sequential.on('tickend', tick => {
@@ -92,7 +92,7 @@ test.skipIf(!existsSync(path))(
 			events = [];
 			if (tick >= lastWanted) sequential.cancel();
 		});
-		await sequential.parseDemo(path, { entities: EntityMode.ALL });
+		await sequential.parseDemo(path);
 		let actualEvents: unknown[] = [];
 		let observedTicks: number[] = [];
 		reader.gameEvents.on('gameEvent', (name, event) => actualEvents.push([name, eventData(event)]));

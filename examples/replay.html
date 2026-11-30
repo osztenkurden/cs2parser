@@ -32,14 +32,14 @@ document.querySelector('#file').onchange = event => {
     await parsing?.catch(() => {});
     parser = undefined;
     if (!file) return;
-    parser = new DemoReader();
+    parser = new DemoReader({ entities: EntityMode.GAMEPLAY });
     parser.on('tickend', tick => {
       output.textContent = `Tick ${tick}\n` + parser.playerControllers.map(p =>
         `${p.name} (${p.steamId}) team ${p.teamNumber}: ${p.health} HP @ ${JSON.stringify(p.position)}`
       ).join('\n');
       if (tick >= endTick) void parser.pause().catch(() => {});
     });
-    parsing = parser.parseDemo(file, { entities: EntityMode.ALL });
+    parsing = parser.parseDemo(file);
     void parsing.catch(error => { output.textContent = String(error); });
     await parser.pause();
     button.disabled = false;

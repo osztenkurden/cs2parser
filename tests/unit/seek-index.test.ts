@@ -42,21 +42,18 @@ test('importing before parsing or while paused skips packet discovery and preser
 	const bytes = Buffer.concat([original.subarray(0, insertion), padding, original.subarray(insertion)]);
 	const index = await collect(bytes);
 	for (const beforeParsing of [true, false]) {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		const supplied = JSON.parse(JSON.stringify(index));
 		if (beforeParsing) reader.setSeekIndex(supplied);
-		const parsing = reader.parseDemo(
-			{
-				size: bytes.length,
-				async read(offset, length) {
-					// Reading headers through this interval would rebuild the index.
-					if (offset > insertion + 65536 && offset < index[15]!)
-						throw new Error('Read an ordinary packet in the skipped interval');
-					return bytes.subarray(offset, offset + length);
-				}
-			},
-			{ entities: EntityMode.ALL }
-		);
+		const parsing = reader.parseDemo({
+			size: bytes.length,
+			async read(offset, length) {
+				// Reading headers through this interval would rebuild the index.
+				if (offset > insertion + 65536 && offset < index[15]!)
+					throw new Error('Read an ordinary packet in the skipped interval');
+				return bytes.subarray(offset, offset + length);
+			}
+		});
 		await reader.pause();
 		if (!beforeParsing) reader.setSeekIndex(supplied);
 		supplied[40] = 16;

@@ -1,7 +1,7 @@
 import { createReadStream, readFileSync } from 'fs';
 import { DemoReader, EntityMode } from './../src/index.js';
 
-const MODES = ['path-stream', 'path-chunked', 'buffer', 'stream'] as const;
+const MODES = ['path-stream', 'buffer', 'stream'] as const;
 type Mode = (typeof MODES)[number];
 
 const args = process.argv.slice(2);
@@ -13,9 +13,10 @@ if (!mode || !MODES.includes(mode) || !demoPath) {
 	process.exit(1);
 }
 
-const parser = new DemoReader();
+// GAMEPLAY stores players, pawns, teams, rules, weapons and grenades; the reader's types follow it.
+const parser = new DemoReader({ entities: EntityMode.GAMEPLAY });
 
-// Game events are available with EntityMode.ALL or EntityMode.ONLY_GAME_RULES
+// Game events arrive in every mode; player fields need a mode with players (GAMEPLAY, gameplayWith, ALL)
 parser.gameEvents.on('player_death', event => {
 	// event.attackerPlayer / event.player are auto-resolved Player helpers
 	const attackerInfo = parser.players[event.attacker];
@@ -70,15 +71,12 @@ parser.on('end', () => {
 
 switch (mode) {
 	case 'path-stream':
-		await parser.parseDemo(demoPath, { entities: EntityMode.ALL });
-		break;
-	case 'path-chunked':
-		await parser.parseDemo(demoPath, { entities: EntityMode.ALL, stream: false });
+		await parser.parseDemo(demoPath);
 		break;
 	case 'buffer':
-		await parser.parseDemo(readFileSync(demoPath), { entities: EntityMode.ALL });
+		await parser.parseDemo(readFileSync(demoPath));
 		break;
 	case 'stream':
-		await parser.parseDemo(createReadStream(demoPath), { entities: EntityMode.ALL });
+		await parser.parseDemo(createReadStream(demoPath));
 		break;
 }

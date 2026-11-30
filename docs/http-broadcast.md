@@ -11,16 +11,16 @@
 ```ts
 import { DemoReader, EntityMode } from 'cs2parser';
 
-const parser = new DemoReader();
+const parser = new DemoReader({ entities: EntityMode.GAMEPLAY });
 
 parser.gameEvents.on('player_death', e => {
 	console.log(`${e.attackerPlayer?.name} killed ${e.player?.name} with ${e.weapon}`);
 });
 
-await parser.parseHttpBroadcast('http://relay.example.com/match-id/', {
-	entities: EntityMode.ALL
-});
+await parser.parseHttpBroadcast('http://relay.example.com/match-id/');
 ```
+
+The entity mode, message settings and decryption key come from the `DemoReader` constructor, exactly as for `parseDemo`. `parseHttpBroadcast(url, options)` and `HttpBroadcastReader` take only the transport options below; passing a reader option to them throws a `TypeError`.
 
 `parseHttpBroadcast` returns `Promise<BroadcastOutcome>`: `{ status: 'complete' }`, `{ status: 'timeout' }`, or `{ status: 'cancelled' }`. Fatal failures and synchronous application callback exceptions reject, just like `parseDemo`. Timeout is a nonfailure policy outcome: the relay stopped supplying new fragments after the configured retries; it does not prove the match ended.
 
@@ -29,9 +29,9 @@ await parser.parseHttpBroadcast('http://relay.example.com/match-id/', {
 Use `HttpBroadcastReader` directly when you want to inspect sync metadata, separate the start/run phases, or stop mid-stream.
 
 ```ts
-import { DemoReader, HttpBroadcastReader } from 'cs2parser';
+import { DemoReader, EntityMode, HttpBroadcastReader } from 'cs2parser';
 
-const parser = new DemoReader();
+const parser = new DemoReader({ entities: EntityMode.GAMEPLAY });
 parser.on('broadcastsync', sync => console.log('connected', sync.map, 'tick', sync.tick));
 
 const reader = new HttpBroadcastReader(parser, 'http://relay.example.com/match-id/');
@@ -43,7 +43,6 @@ console.log(outcome.status); // 'complete' | 'timeout' | 'cancelled'
 
 | Option                 | Type                                                    | Default            | Description                                                                                                                                |
 | ---------------------- | ------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `entities`             | `EntityMode`                                            | `NONE`             | Same modes as `parseDemo`                                                                                                                  |
 | `fetcher`              | `BroadcastFetcher`                                      | `globalThis.fetch` | Inject your own HTTP layer for tests, auth, or proxies                                                                                     |
 | `deltaThrottle`        | `number` (ms)                                           | `1000`             | Minimum gap between successful `/delta` requests                                                                                           |
 | `deltaRetryInterval`   | `number` (ms)                                           | `1000`             | Backoff on 404/405 (fragment not yet ready)                                                                                                |
@@ -61,7 +60,7 @@ All async entry points reject failures, including invalid lifecycle calls. No `e
 
 | Operation | Failure behavior |
 | --- | --- |
-| `start()` session options or parser admission | Rejects before I/O; invalid session options do not reserve or end the parser. |
+| `start()` transport options or parser admission | Rejects before I/O; invalid transport options do not reserve or end the parser. Reader options passed to the broadcast throw from the constructor. |
 | `start()` sync fetch, sync validation, descriptor setup | Rejects; an attached parser is ended and broadcast listeners are removed. |
 | `start()` signup/full fetch or unrecovered fragment decode failure | Rejects after terminal cleanup. |
 | Initial delta attempt | A fatal fetch/decode exception rejects; a 404/405 unavailable response logs a diagnostic and continues from the keyframe. |
@@ -82,7 +81,7 @@ Broadcasts deliver `CSVCMsg_GameEventList` once at game start. A client connecti
 **The package embeds a default descriptor list** and the reader decodes it lazily when no `gameEventDescriptors` option is passed. Names like `player_death`, `weapon_fire`, `bomb_planted` resolve out of the box without fetching an extra asset. When updating the source binary, regenerate the embedded data with `npm run generate:broadcast-descriptors`.
 
 ```ts
-const reader = new HttpBroadcastReader(parser, url, { entities: EntityMode.ALL });
+const reader = new HttpBroadcastReader(parser, url);
 // gameEventDescriptors omitted → bundled descriptors used automatically
 ```
 
@@ -96,7 +95,6 @@ bun scripts/dump-event-descriptors.ts path/to/demo.dem event-descriptors.bin
 ```ts
 import fs from 'fs';
 const reader = new HttpBroadcastReader(parser, url, {
-	entities: EntityMode.ALL,
 	gameEventDescriptors: fs.readFileSync('event-descriptors.bin')
 });
 ```

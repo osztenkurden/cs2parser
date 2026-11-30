@@ -10,8 +10,8 @@ test('FullPacket replay from browser File supports repeated ranges and cancellat
 			const url = '/bundle.mjs';
 			const { DemoReader, blobDemoSource, EntityMode } = (await import(url)) as typeof Browser;
 			const source = blobDemoSource(new File([Uint8Array.from(bytes)], 'demo.dem'));
-			const replay = new DemoReader();
-			const parsing = replay.parseDemo(source, { entities: EntityMode.ALL });
+			const replay = new DemoReader({ entities: EntityMode.GAMEPLAY });
+			const parsing = replay.parseDemo(source);
 			await replay.pause();
 			const status = 'complete';
 			const ticks: number[][] = [];

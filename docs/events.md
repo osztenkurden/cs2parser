@@ -29,13 +29,13 @@ parser.gameEvents.on('gameEvent', (name, event) => {
 });
 ```
 
-`round_start` and `round_end` are emitted as **synthetic** events derived from `CCSGameRules.m_nRoundStartCount` / `m_nRoundEndCount` whenever `EntityMode.ALL` or `EntityMode.ONLY_GAME_RULES` is active — the raw network versions are suppressed in those modes to avoid duplicates. With `EntityMode.NONE`, only the raw events fire.
+`round_start` and `round_end` are emitted as **synthetic** events derived from `CCSGameRules.m_nRoundStartCount` / `m_nRoundEndCount` in every entity mode except `EntityMode.NONE` — the raw network versions are suppressed in those modes to avoid duplicates. With `EntityMode.NONE`, only the raw events fire.
 
 `bomb_pickup` uses `userid_pawn` rather than `userid`. Its `player` annotation resolves that reference through the pawn/controller helpers, including signed wire values.
 
 ## Equipment lifecycles
 
-With `EntityMode.ALL`, equipment is reconciled after all updates for the tick and before public `tickend` listeners. Native pickup/equip/remove notifications are preserved and enriched; missing net changes are reconstructed under the same event names. `source` distinguishes `'native'` from `'reconstructed'`. Raw fields, including an occasionally zero native `defindex`, are left intact.
+In modes with players (`GAMEPLAY`, `gameplayWith`, `ALL`), equipment is reconciled after all updates for the tick and before public `tickend` listeners. Native pickup/equip/remove notifications are preserved and enriched; missing net changes are reconstructed under the same event names. `source` distinguishes `'native'` from `'reconstructed'`. Raw fields, including an occasionally zero native `defindex`, are left intact.
 
 ```ts
 parser.gameEvents.on('inventory_snapshot', ({ player, inventory }) => {
@@ -139,7 +139,7 @@ parser.on('createstringtable', table => {});
 parser.on('updatestringtable', update => {});
 parser.on('clearallstringtables', () => {});
 
-// Entity lifecycle (requires EntityMode.ALL / ONLY_GAME_RULES)
+// Entity lifecycle (any entity mode except NONE)
 // Once per entity lifetime: FullPacket snapshots that re-send a live entity (same class and
 // serial) rebuild its properties without a second entitycreated.
 parser.on('entitycreated', ([entityId, classId, entityType, className, serial]) => {});

@@ -183,6 +183,12 @@ describe('portable parity snapshots (no fixture required)', () => {
 });
 
 const demoPath = process.env.CS2_DEMO_PATH ?? 'tests/fixtures/demo.dem';
+/** The golden's v2 mode names as v3 modes: v2 `ALL` stored the default gameplay classes. */
+const PARITY_ENTITY_MODES = {
+	NONE: EntityMode.NONE,
+	ONLY_GAME_RULES: EntityMode.GAME_RULES,
+	ALL: EntityMode.GAMEPLAY
+} as const satisfies Record<ParityMode, unknown>;
 // Extra server input forms, run before publishing (CS2_FULL_PARITY=1) rather than on every PR:
 // the default runs already cover their parsing paths on this demo, and unit tests cover the inputs.
 // Buffer windows are views into caller memory; a one-chunk Readable crosses no chunk boundary.
@@ -226,6 +232,12 @@ describe.skipIf(!existsSync(demoPath))('real demo deep parser parity', () => {
 			correction.entitiesSha256;
 	}
 	expectedRelease.ALL.final.entities.sha256 = golden.simulationTimeScaleCorrection.final.entitiesSha256;
+	// v3's explicit gameplay class set (EntityMode.GAMEPLAY); audited as the only entity difference.
+	for (const correction of golden.gameplayClassSetCorrection.snapshots) {
+		expectedRelease.ALL.checkpoints.find(state => state.tick === correction.tick)!.entities.sha256 =
+			correction.entitiesSha256;
+	}
+	expectedRelease.ALL.final.entities.sha256 = golden.gameplayClassSetCorrection.final.entitiesSha256;
 	// CMsgPlayerInfo gained clan_member/clan_officer (regenerated protos); audited as the only player difference.
 	for (const mode of golden.playerInfoClanFieldsCorrection.modes as ParityMode[]) {
 		for (const correction of golden.playerInfoClanFieldsCorrection.snapshots) {
@@ -242,9 +254,9 @@ describe.skipIf(!existsSync(demoPath))('real demo deep parser parity', () => {
 		if (releaseFixture) expect(bytes.length).toBe(golden.fixture.bytes);
 		else console.info(`Non-release demo (${hash}): runtime parity only; release golden does not apply.`);
 		for (const mode of PARITY_MODES) {
-			const reader = new DemoReader();
+			const reader = new DemoReader({ entities: PARITY_ENTITY_MODES[mode] });
 			const capture = captureParity(reader, mode);
-			const result = await reader.parseDemo(demoPath, { entities: EntityMode[mode] });
+			const result = await reader.parseDemo(demoPath);
 			expect(result).toEqual({ status: 'complete' });
 			server[mode] = await capture.finish();
 		}
@@ -269,11 +281,11 @@ describe.skipIf(!existsSync(demoPath))('real demo deep parser parity', () => {
 		// Cover each mode and browser transport once rather than their cross-product.
 		const chunkSize = mode === 'NONE' ? 0 : mode === 'ALL' ? PARITY_CHUNK_SIZES[0] : PARITY_CHUNK_SIZES[2];
 		test(`${mode}: browser ${chunkSize ? `Web stream / ${chunkSize} bytes` : 'Uint8Array'} deep parity`, async () => {
-			const reader = new BrowserReader();
+			const reader = new BrowserReader({ entities: PARITY_ENTITY_MODES[mode] });
 			const capture = captureParity(reader, mode);
 			const view = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 			const source = chunkSize ? chunkedDemo(view, chunkSize) : view;
-			expect(await reader.parseDemo(source, { entities: EntityMode[mode] })).toEqual({ status: 'complete' });
+			expect(await reader.parseDemo(source)).toEqual({ status: 'complete' });
 			expect(await capture.finish()).toEqual(server[mode]);
 		}, 300000);
 	}
@@ -285,9 +297,9 @@ describe.skipIf(!existsSync(demoPath))('real demo deep parser parity', () => {
 		test.skipIf(!fullParity)(
 			`ALL: server ${method} deep parity`,
 			async () => {
-				const reader = new DemoReader();
+				const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 				const capture = captureParity(reader, 'ALL');
-				expect(await reader.parseDemo(source(), { entities: EntityMode.ALL })).toEqual({ status: 'complete' });
+				expect(await reader.parseDemo(source())).toEqual({ status: 'complete' });
 				expect(await capture.finish()).toEqual(server.ALL);
 			},
 			300000
@@ -319,7 +331,7 @@ describe.skipIf(!existsSync(demoPath))('real demo deep parser parity', () => {
 			});
 		});
 		reader.on('end', result => ends.push(result));
-		const result = await reader.parseDemo(Readable.from([bytes]), { entities: EntityMode.NONE });
+		const result = await reader.parseDemo(Readable.from([bytes]));
 		expect(timerFinished).toBeDefined();
 		await timerFinished;
 		expect(timerFiredBeforeEnd).toBe(true);

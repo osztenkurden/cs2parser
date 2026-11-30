@@ -60,14 +60,15 @@ parser.gameEvents.on('player_death', event => {
 await parser.parseDemo('demo.dem');
 ```
 
-This pattern is the fast path when you only need to log kills, build a scoreboard, or group events by player identity — anything that doesn't require live entity state like position, health, or money. For those, use `event.attackerPlayer` / `event.player` (the auto-resolved `Player` helpers), which require `EntityMode.ALL`.
+This pattern is the fast path when you only need to log kills, build a scoreboard, or group events by player identity — anything that doesn't require live entity state like position, health, or money. For those, use `event.attackerPlayer` / `event.player` (the auto-resolved `Player` helpers), which exist on readers built with `EntityMode.GAMEPLAY` (or `gameplayWith` / `ALL`); on a `NONE` reader they are type errors.
 
 ### Entity-backed helpers — `parser.playerControllers`
 
-`parser.playerControllers` returns `Player[]` helper objects backed by live entity data. This requires `EntityMode.ALL` because it reads `CCSPlayerController` and `CCSPlayerPawn` properties.
+`parser.playerControllers` returns `Player[]` helper objects backed by live entity data. It needs a reader built with `EntityMode.GAMEPLAY` (or `gameplayWith` / `ALL`) because it reads `CCSPlayerController` and `CCSPlayerPawn` properties; on other readers it is a type error.
 
 ```ts
-await parser.parseDemo(createReadStream('demo.dem'), { entities: EntityMode.ALL });
+const parser = new DemoReader({ entities: EntityMode.GAMEPLAY });
+await parser.parseDemo(createReadStream('demo.dem'));
 
 for (const player of parser.playerControllers) {
 	console.log(player.name, player.steamId, player.teamNumber);
@@ -80,7 +81,7 @@ for (const player of parser.playerControllers) {
 
 ### Player lookups
 
-Several `DemoReader` methods resolve a `Player` helper from different identifiers. All require `EntityMode.ALL`.
+Several `DemoReader` methods resolve a `Player` helper from different identifiers. All need a reader with players (`EntityMode.GAMEPLAY`, `gameplayWith` or `ALL`).
 
 ```ts
 // By controller entity ID (pawn handles identify a different entity)
@@ -107,7 +108,7 @@ Game-event annotations (`player`, `attackerPlayer`, `assisterPlayer`) use the sa
 bun scripts/analyze-players.ts "C:\steamcmd\bot_gameplay.dem"
 ```
 
-The script reports human and bot scores, event K/D/A, damage, shots, headshots, position, aim angles, command counts, and annotation coverage. It enables `EntityMode.ALL`; optional messages still require a listener.
+The script reports human and bot scores, event K/D/A, damage, shots, headshots, position, aim angles, command counts, and annotation coverage. It uses `EntityMode.GAMEPLAY`; optional messages still require a listener.
 
 Bot input commands may not be present in a recording. In this fixture, all `usercommand` messages belong to the human player. Bot movement and aim remain available through pawn properties, while `GE_FireBulletsId` messages provide shot origin, angles, recoil, spread, and inaccuracy. Subscribe to that message and resolve `message.player` through `parser.getPawn(message.player & 0x7ff)?.controller` when the field is defined. These are shot observations, not a reconstruction of missing bot inputs.
 
@@ -147,7 +148,7 @@ The `Player` class wraps a `CCSPlayerController` entity. It links to the player'
 | `pawnEntityId` | `number \| null`     | Decoded from `m_hPlayerPawn` handle |
 | `pawn`         | `PlayerPawn \| null` | Linked pawn entity                  |
 | `isAlive`      | `boolean`                   | Pawn life state; controller `m_bPawnIsAlive` (which lags a death by a few ticks) only without a pawn                                                             |
-| `inventory`    | `InventorySnapshot \| null` | Owned copy of this pawn's items and active weapon; `null` until resolved. Requires `EntityMode.ALL` — see [equipment lifecycles](events.md#equipment-lifecycles) |
+| `inventory`    | `InventorySnapshot \| null` | Owned copy of this pawn's items and active weapon; `null` until resolved. Requires a mode with players — see [equipment lifecycles](events.md#equipment-lifecycles) |
 
 **Pawn shortcuts** (delegate to `pawn`, return a safe default if there's no pawn)
 

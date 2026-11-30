@@ -1,5 +1,5 @@
 import type { BaseDemoReader as DemoReader } from '../parser/base.js';
-import { EntityHelper } from './entityHelper.js';
+import { EntityHelper, type HelperReader } from './entityHelper.js';
 
 export const WinRoundReason = {
 	INVALID: -1,
@@ -36,7 +36,7 @@ const phases: Record<number, string> = {
 };
 
 export class GameRules extends EntityHelper<'CCSGameRulesProxy'> {
-	constructor(parser: DemoReader, entityId: number) {
+	constructor(parser: HelperReader<'CCSGameRulesProxy'>, entityId: number) {
 		super(parser, entityId);
 	}
 

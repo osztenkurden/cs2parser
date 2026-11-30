@@ -24,7 +24,9 @@ import {
 	type EntityRecords,
 	type RecordWriter
 } from './entityRecords.js';
-import { type EntityClassFilter, type emit } from './types.js';
+import { type emit } from './types.js';
+import type { EntityClassFilter } from './entityMode.js';
+import { gameplayClassesFromPropNames } from './gameplayClasses.js';
 
 const NSERIALBITS = 17;
 
@@ -146,14 +148,6 @@ const planField = (field: Field, depth: number, indexDepth: number, propInfo: (P
 		);
 	return plan;
 };
-
-// Classes that store properties under the default `'gameplay'` filter: the players, teams, game
-// rules, C4, weapons, grenades and projectiles that helpers and synthetic events read. This is
-// the v2 name rule kept as-is so the default does not change within v2.
-const GAMEPLAY_NAME =
-	/Player|Controller|Team|Weapon|AK|cell|vec|Projectile|Knife|CDEagle|Rules|C4|Grenade|Flash|Molo|Inc|Infer/;
-
-export const isGameplayClass = (name: string) => GAMEPLAY_NAME.test(name);
 
 // Decode-only plan: values are still read to keep the bitstream in sync, but never stored.
 const stripPlan = (plan: FieldPlan | null) => {
@@ -638,10 +632,18 @@ export class EntityParser {
 		}
 	}
 
+	/** The demo's gameplay classes, which every filter stores (see gameplayClasses.ts). */
+	private gameplayClasses: ReadonlySet<string> | null = null;
+
 	/** Whether a class keeps its properties under the class filter. */
 	storesClass(name: string) {
 		const filter = this.classFilter;
-		if (filter === 'all' || isGameplayClass(name)) return true;
+		if (filter === 'all') return true;
+		this.gameplayClasses ??= gameplayClassesFromPropNames(
+			this.classInfo.classes.flatMap(cls => (cls ? [cls.name] : [])),
+			this.classInfo.propNameById
+		);
+		if (this.gameplayClasses.has(name)) return true;
 		if (filter === 'gameplay') return false;
 		if (typeof filter === 'function') return filter(name);
 		return (this.classNames ??= new Set(filter)).has(name);

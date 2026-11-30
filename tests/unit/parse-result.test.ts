@@ -4,7 +4,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { Readable } from 'stream';
 import snappy from 'snappy';
-import { DemoReader } from '../../src/index.js';
+import { DemoReader, EntityMode } from '../../src/index.js';
 import { DemoReader as BrowserDemoReader } from '../../src/browser.js';
 import { SnappyDecoder } from '../../src/compression/wasm.js';
 import { EDemoCommands } from '../../src/ts-proto/demo.js';
@@ -153,14 +153,14 @@ test('server readers own independent WASM decoders', () => {
 	expect(first._snappy).not.toBe(second._snappy);
 });
 
-for (const method of ['buffer', 'stream', 'path', 'chunked path'] as const) {
+for (const method of ['buffer', 'stream', 'path'] as const) {
 	describe(`parseDemo result (${method})`, () => {
 		function parse(reader: DemoReader, buffer: Buffer) {
 			if (method === 'buffer') return reader.parseDemo(buffer);
 			if (method === 'stream') return reader.parseDemo(Readable.from([buffer]));
 			const path = join(tempDir, 'demo.dem');
 			writeFileSync(path, buffer);
-			return method === 'path' ? reader.parseDemo(path) : reader.parseDemo(path, { stream: false });
+			return reader.parseDemo(path);
 		}
 
 		test('returns the exact end event object on success', async () => {
@@ -248,13 +248,25 @@ test('missing files reject without diagnostic listeners', async () => {
 	await expect(new DemoReader().parseDemo(join(tempDir, 'missing.dem'))).rejects.toThrow('ENOENT');
 });
 
-test.each([DemoReader, BrowserDemoReader])('invalid options do not consume input or reserve %p', async Reader => {
-	for (const opts of [null, { decryptionKey: new Uint8Array(1) }, { entities: 99 }]) {
+test.each([DemoReader, BrowserDemoReader])('invalid options throw from the constructor (%p)', Reader => {
+	for (const opts of [
+		null,
+		{ decryptionKey: new Uint8Array(1) },
+		{ entities: 99 },
+		{ stream: false },
+		{ entityClasses: 'all' }
+	])
+		expect(() => new Reader(opts as any)).toThrow(TypeError);
+});
+
+test.each([DemoReader, BrowserDemoReader])('per-call options do not consume input or reserve %p', async Reader => {
+	for (const opts of [null, { decryptionKey: new Uint8Array(1) }, { entities: EntityMode.ALL }]) {
 		const reader = new Reader();
 		const source = new ReadableStream<Uint8Array>();
-		const pending = reader.parseDemo(source, opts as any);
+		const pending = (reader as any).parseDemo(source, opts);
 		expect(pending).toBeInstanceOf(Promise);
-		await expect(pending).rejects.toBeInstanceOf(Error);
+		await expect(pending).rejects.toBeInstanceOf(TypeError);
+		await expect(pending).rejects.toThrow('moved to the DemoReader constructor');
 		expect(source.locked).toBe(false);
 		expect(reader.hasEnded).toBe(false);
 		expect(await reader.parseDemo(new Uint8Array())).toEqual({ status: 'incomplete' });

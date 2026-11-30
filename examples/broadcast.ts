@@ -8,9 +8,10 @@ if (!relayUrl) {
 	process.exit(1);
 }
 
-const reader = new DemoReader();
+// Entity options belong to the reader; the broadcast takes only transport options.
+const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 reader.gameEvents.on('player_hurt', hurt => {
-	// Attacker and victim are auto-resolved Player helpers with entities enabled.
+	// Attacker and victim are auto-resolved Player helpers in entity modes with players.
 	console.log(
 		`[${reader.currentTick}] ${hurt.attackerPlayer?.name} hurt ${hurt.player?.name} for ${hurt.dmg_health} damage with ${hurt.weapon}`
 	);
@@ -46,7 +47,6 @@ reader.on('end', end => {
 });
 
 const httpReader = new HttpBroadcastReader(reader, relayUrl, {
-	entities: EntityMode.ALL,
 	// Optional dump-event-descriptors.ts output overrides the bundled descriptors.
 	gameEventDescriptors: descriptorPath ? readFileSync(descriptorPath) : undefined
 });

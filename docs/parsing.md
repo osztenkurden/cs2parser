@@ -2,25 +2,47 @@
 
 [Back to README](../README.md#documentation)
 
+## Creating a reader
+
+A `DemoReader` handles one demo or broadcast. Its options go to the constructor and stay fixed for its lifetime; `parseDemo()` takes only the input.
+
+```ts
+import { DemoReader, EntityMode } from 'cs2parser';
+
+const parser = new DemoReader({ entities: EntityMode.GAMEPLAY });
+await parser.parseDemo('demo.dem');
+```
+
+| Option                                            | Default              | Effect                                                                                  |
+| ------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------- |
+| `entities`                                        | `EntityMode.NONE`    | What entities to store; see [Entity Modes](#entity-modes). The reader's type follows it |
+| `decryptionKey`                                   | none                 | 16-byte public GOTV key for [encrypted chat](encrypted-chat.md)                         |
+| `pipeline`                                        | `false`              | Decode entities on a Web Worker; see [Entity Pipeline](#entity-pipeline)                |
+| `smokeDensityThreshold`                           | `5`                  | Minimum raw density for smoke `.voxels`; the setter on the reader stays                 |
+| `maxSeekBytes`, `maxFullPackets`, `maxFrameBytes` | 32 MiB, 4096, 64 MiB | [Seeking](seeking.md) limits                                                            |
+| `<message name>: true \| false`                   | none                 | Force a network message on or off; see [Parse Settings](#parse-settings)                |
+
+The constructor validates its options and throws a `TypeError` or `RangeError` synchronously. `parser.entityMode` returns the mode it was given.
+
 ## parseDemo
 
 A single method accepts the inputs below. File paths and Blobs are read on demand.
 
 ```ts
 // File path (server export)
-await parser.parseDemo('demo.dem', { entities: EntityMode.ALL });
+await parser.parseDemo('demo.dem');
 
 // Browser File or Blob (both exports)
-await parser.parseDemo(file, { entities: EntityMode.ALL });
+await parser.parseDemo(file);
 
 // Node Readable stream (server export)
-await parser.parseDemo(createReadStream('demo.dem'), { entities: EntityMode.ALL });
+await parser.parseDemo(createReadStream('demo.dem'));
 
 // Pre-loaded Uint8Array or Node Buffer (holds the whole file in memory)
-await parser.parseDemo(buffer, { entities: EntityMode.ALL });
+await parser.parseDemo(buffer);
 
 // Web Stream (both exports)
-await parser.parseDemo(file.stream(), { entities: EntityMode.ALL });
+await parser.parseDemo(file.stream());
 ```
 
 Parsing takes ownership of a supplied stream. Early completion, failure, and `cancel()` cancel unread input; cleanup releases the reader lock. Each `DemoReader` handles one demo or broadcast.
@@ -35,7 +57,7 @@ type ParseOutcome = { status: 'complete' } | { status: 'incomplete' } | { status
 
 ```ts
 try {
-	const outcome = await parser.parseDemo('demo.dem', { entities: EntityMode.ALL });
+	const outcome = await parser.parseDemo('demo.dem');
 	if (outcome.status !== 'complete') console.warn('Parsing did not finish:', outcome.status);
 } catch (error) {
 	console.error('Parsing failed:', error);
@@ -44,7 +66,7 @@ try {
 
 ### Errors and callbacks
 
-I/O, corrupt data, and decompression failures reject with the original `Error`; non-Error operational failures are normalized to `Error`. Async APIs also reject invalid arguments and reuse/concurrent-parse attempts rather than throwing before returning a promise. Synchronous metadata APIs and `cancel()` remain synchronous.
+I/O, corrupt data, and decompression failures reject with the original `Error`; non-Error operational failures are normalized to `Error`. Async APIs also reject invalid arguments and reuse/concurrent-parse attempts rather than throwing before returning a promise; passing options to `parseDemo()` rejects with a `TypeError`. Reader options are validated by the constructor, which throws. Synchronous metadata APIs and `cancel()` remain synchronous.
 
 The `end` event carries the exported `ParseEnd` union: a nonfailure outcome (including broadcast `timeout`), or `{ status: 'error', error: unknown }`. The optional diagnostic `error` event carries `{ error: unknown }`. Events are observational; the returned promise is authoritative. On normal completion the fulfilled outcome is the same object as the end notification.
 
@@ -56,57 +78,91 @@ Listeners are synchronous notifications. Returned promises from `async` listener
 
 ### Entity Modes
 
-| Mode                         | Entities        | Round events | Speed                |
-| ---------------------------- | --------------- | ------------ | -------------------- |
-| `EntityMode.NONE`            | none            | no           | fastest              |
-| `EntityMode.ONLY_GAME_RULES` | game rules only | yes          | skips unused values |
-| `EntityMode.ALL`             | all             | yes          | full parsing         |
+| Mode                             | Stored entities                                                                  | Round events | Speed                     |
+| -------------------------------- | -------------------------------------------------------------------------------- | ------------ | ------------------------- |
+| `EntityMode.NONE` (default)      | none                                                                             | no           | fastest                   |
+| `EntityMode.GAME_RULES`          | the game rules proxy                                                             | yes          | skips unused values       |
+| `EntityMode.GAMEPLAY`            | players, pawns, teams, rules, C4, weapons, grenades and projectiles              | yes          | full gameplay state       |
+| `EntityMode.gameplayWith(extra)` | the gameplay classes plus the listed classes, or the classes a predicate accepts | yes          | gameplay plus your extras |
+| `EntityMode.ALL`                 | every class, including map and world entities such as `CEnvSky`                  | yes          | slowest                   |
 
-`ONLY_GAME_RULES` parses the entity bitstream but only stores `CCSGameRulesProxy` properties. This enables synthetic `round_start`/`round_end` events without populating the full entities array.
+`GAME_RULES` parses the entity bitstream but only stores `CCSGameRulesProxy` properties. This enables synthetic `round_start`/`round_end` events without populating the full entities array.
 
-| Input                          | Returns                    | Memory |
-| ------------------------------ | -------------------------- | ------ |
-| `string` path                  | `Promise<ParseOutcome>` | low    |
+The reader's TypeScript type follows its mode. Members a mode does not fill are type errors; at runtime they still exist and return empty values:
+
+| Member                                               | `NONE` | `GAME_RULES`     | `GAMEPLAY`       | `gameplayWith(X)` | `ALL`       |
+| ---------------------------------------------------- | ------ | ---------------- | ---------------- | ----------------- | ----------- |
+| `players` userinfo                                   | yes    | yes              | yes              | yes               | yes         |
+| `gameRules`, synthetic round events                  | no     | yes              | yes              | yes               | yes         |
+| `playerControllers`, `teams`, `smokes`, `getPlayer*` | no     | no               | yes              | yes               | yes         |
+| `event.player`, `event.attackerPlayer`               | no     | no               | yes              | yes               | yes         |
+| `entities`, `getEntity`, `findEntities`              | no     | rules proxy only | gameplay classes | gameplay and X    | every class |
+
+```ts
+const events = new DemoReader(); // DemoReader<NoneMode>
+events.playerControllers; // type error: needs an entity mode with players
+
+const game = new DemoReader({ entities: EntityMode.GAMEPLAY });
+game.playerControllers; // Player[]
+game.findEntities('CEnvSky'); // type error: CEnvSky is not stored in this mode
+```
+
+Functions that accept any reader take `DemoReader` (no type argument) or `CoreReader`, which expose the mode-independent members. Functions that need players take `DemoReader<GameplayMode>`, which accepts gameplay, `gameplayWith` and `ALL` readers:
+
+```ts
+import type { DemoReader, GameplayMode } from 'cs2parser';
+
+const tick = (parser: DemoReader) => parser.currentTick;
+const names = (parser: DemoReader<GameplayMode>) => parser.playerControllers.map(player => player.name);
+```
+
+Mode values are plain frozen objects such as `{ kind: 'gameplay', include: ['CEnvSky'] }`, so they compare, log and serialize cheaply. A predicate cannot be serialized; use a class list for a mode that crosses threads.
+
+| Input                              | Returns                 | Memory |
+| ---------------------------------- | ----------------------- | ------ |
+| `string` path                      | `Promise<ParseOutcome>` | low    |
 | `File` / `Blob` / `DemoByteSource` | `Promise<ParseOutcome>` | low    |
-| `Readable` stream              | `Promise<ParseOutcome>` | low    |
-| `Uint8Array` / `Buffer`        | `Promise<ParseOutcome>` | high   |
-| `ReadableStream<Uint8Array>`   | `Promise<ParseOutcome>` | low    |
+| `Readable` stream                  | `Promise<ParseOutcome>` | low    |
+| `Uint8Array` / `Buffer`            | `Promise<ParseOutcome>` | high   |
+| `ReadableStream<Uint8Array>`       | `Promise<ParseOutcome>` | low    |
 
-File paths always read on demand; the accepted `stream` option does not select a
-separate parsing mode. File paths, bytes, Blobs and `DemoByteSource` inputs support
-[pause, seek and resume](seeking.md). Streams and broadcasts remain sequential.
+File paths, bytes, Blobs and `DemoByteSource` inputs support [pause, seek and resume](seeking.md). Streams and broadcasts remain sequential.
 
 ### Entity Classes
 
-With `EntityMode.ALL`, the `entityClasses` option picks which entity classes keep their properties. Every class is still decoded, created and deleted, and appears in `parser.entities`; excluded classes just keep an empty `properties` object.
+Every class is decoded, created and deleted in every mode above `GAME_RULES`, and appears in `parser.entities`; classes the mode does not store keep an empty `properties` object (typed `UnstoredEntity`).
 
-| Value                    | Stored classes                                                                    |
-| ------------------------ | --------------------------------------------------------------------------------- |
-| `'gameplay'` (default)   | Players, pawns, teams, game rules, C4, weapons, grenades and projectiles          |
-| `'all'`                  | Every class, including map and world entities such as `CEnvSky` or `CGradientFog` |
-| `string[]`               | The gameplay classes plus the listed classes                                      |
-| `(className) => boolean` | The gameplay classes plus every class the predicate accepts                       |
+The gameplay set is a fixed definition: player controllers and pawns, teams, game rules, the player resource, molotov fire (`CInferno`), the planted bomb, every weapon (a class with an item definition index and a clip) and every projectile (a class with a thrower). Field detection picks up new weapon and projectile classes without an update. The `GameplayClassName` type lists the classes known at build time.
 
 ```ts
 // Read post-processing, sky and fog settings alongside the usual gameplay state.
-await parser.parseDemo('demo.dem', {
-	entities: EntityMode.ALL,
-	entityClasses: ['CPostProcessingVolume', 'CEnvSky', 'CGradientFog']
+const parser = new DemoReader({
+	entities: EntityMode.gameplayWith(['CPostProcessingVolume', 'CEnvSky', 'CGradientFog'])
 });
+await parser.parseDemo('demo.dem');
 const [volume] = parser.findEntities('CPostProcessingVolume');
+
+// A type-guard predicate narrows the stored classes; a plain predicate types every known class.
+const env = new DemoReader({
+	entities: EntityMode.gameplayWith((name): name is 'CEnvSky' | 'CGradientFog' => name.startsWith('CEnv'))
+});
 ```
 
-Gameplay classes are always stored, so a filter cannot break player, team, round or smoke helpers. `'all'` parses roughly 15-20% slower than the default on a full match. A listed name that does not exist in the demo emits one `debug` message. `'all'` is planned to become the default in v3.
+Gameplay classes are always stored, so a selection cannot break player, team, round or smoke helpers. A listed name that does not exist in the demo emits one `debug` message.
 
 ### Entity Pipeline
 
-`pipeline: true` decodes entity data on a [Web Worker](https://developer.mozilla.org/docs/Web/API/Worker) while the main thread keeps reading the demo, then applies the results in order. Events, entity state and their order are the same as a sequential parse; on a full match with `EntityMode.ALL` it saves roughly 5-10%. It is off by default and has no effect with `EntityMode.NONE` or HTTP broadcasts.
+`pipeline: true` decodes entity data on a [Web Worker](https://developer.mozilla.org/docs/Web/API/Worker) while the main thread keeps reading the demo, then applies the results in order. Events, entity state and their order are the same as a sequential parse; on a full match with `EntityMode.GAMEPLAY` it saves roughly 5-10%. It is off by default and has no effect with `EntityMode.NONE` or HTTP broadcasts.
 
 ```ts
-await parser.parseDemo('demo.dem', { entities: EntityMode.ALL, pipeline: true });
+const parser = new DemoReader({
+	entities: EntityMode.GAMEPLAY,
+	pipeline: true
+});
+await parser.parseDemo('demo.dem');
 ```
 
-- It needs the global `Worker`: browsers and Bun have it; Node.js needs `--experimental-web-worker` (Node 26). Without it `parseDemo` rejects with a `TypeError`.
+- It needs the global `Worker`: browsers and Bun have it; Node.js needs `--experimental-web-worker` (Node 26). Without it the constructor throws a `TypeError`.
 - `pause()` and seeking are not available during a pipelined parse.
 - Delivery runs behind reading by up to about a thousand ticks, and messages are selected when they are read, so a listener added from inside another listener can miss events in that window. Add listeners before parsing.
 - The worker loads from `entityWorker.mjs` next to the parser. A bundler that relocates the parser can be pointed at the `cs2parser/entity-worker` export, e.g. with Vite: `import workerUrl from 'cs2parser/entity-worker?worker&url'` and `pipeline: { workerUrl }`.
@@ -116,7 +172,7 @@ await parser.parseDemo('demo.dem', { entities: EntityMode.ALL, pipeline: true })
 Network messages are decoded when something is listening for them, so most of the
 time there is nothing to configure — see [Network Messages](network-messages.md#network-messages).
 
-`parseDemo` also accepts one optional boolean per message name, for the two cases
+The constructor also accepts one optional boolean per message name, for the two cases
 subscription can't express:
 
 | Option             | Effect                                            |
@@ -126,11 +182,15 @@ subscription can't express:
 
 ```ts
 // Usually all you need:
+const parser = new DemoReader({ entities: EntityMode.GAMEPLAY });
 parser.on('svc_VoiceData', data => {});
-await parser.parseDemo('demo.dem', { entities: EntityMode.ALL });
+await parser.parseDemo('demo.dem');
 
-// Force a message off for one parse, even though something is listening:
-await parser.parseDemo('demo.dem', { entities: EntityMode.ALL, svc_UserCmds: false });
+// Force a message off, even though something is listening:
+const quiet = new DemoReader({
+	entities: EntityMode.GAMEPLAY,
+	svc_UserCmds: false
+});
 ```
 
 ## Reader State
@@ -140,27 +200,28 @@ await parser.parseDemo('demo.dem', { entities: EntityMode.ALL, svc_UserCmds: fal
 | Member              | Type                      | Description                                                                                                                                                                 |
 | ------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `header`            | `CDemoFileHeader \| null` | Populated after the first `'header'` event                                                                                                                                  |
-| `entities`          | `AnyEntity[]`             | Sparse array indexed by entity ID. Each slot is a `TypedEntity` for known classes or `BaseEntity` otherwise; `undefined` slots mean the entity was deleted or never existed |
+| `entities`          | `EntitySlot<M>[]`         | Sparse array indexed by entity ID. Stored classes are `TypedEntity`, other live entities `UnstoredEntity` with empty properties; `undefined` slots mean the entity was deleted or never existed. Not on `NONE` readers |
 | `currentTick`       | `number`                  | Tick currently being processed (`-1` before the first frame)                                                                                                                |
 | `currentTime`       | `number`                  | `currentTick * tickInterval` — requires `'serverinfo'` to have arrived                                                                                                      |
 | `gameEvents`        | `GameEvents`              | Typed emitter for in-game events (see [Game Events](events.md#game-events))                                                                                                          |
 | `players`           | `CMsgPlayerInfo[]`        | Userinfo rows from the string table, sparse-indexed by `userid & 0xff`                                                                                                      |
-| `playerControllers` | `Player[]`                | All live `CCSPlayerController` entities wrapped as `Player` (requires `EntityMode.ALL`)                                                                                     |
-| `teams`             | `Team[]`                  | All live `CCSTeam` entities (requires `EntityMode.ALL`)                                                                                                                     |
-| `smokes`            | [`SmokeHelper[]`](smokes.md)           | All live `CSmokeGrenadeProjectile` smoke clouds (requires `EntityMode.ALL`)                                                                                                 |
-| `smokeDensityThreshold` | `number` | Minimum raw density for smoke `.voxels` and `.voxelCount`; exclusive, defaults to 5 |
-| `gameRules`         | `GameRules \| null`       | Wrapper around the current `CCSGameRulesProxy` entity                                                                                                                       |
+| `playerControllers` | `Player[]`                | All live `CCSPlayerController` entities wrapped as `Player` (modes with players)                                                                                            |
+| `teams`             | `Team[]`                  | All live `CCSTeam` entities (modes with players)                                                                                                                     |
+| `smokes`            | [`SmokeHelper[]`](smokes.md)           | All live `CSmokeGrenadeProjectile` smoke clouds (modes with players)                                                                                                 |
+| `smokeDensityThreshold` | `number` | Minimum raw density for smoke `.voxels` and `.voxelCount`; exclusive, defaults to 5 (constructor option or setter) |
+| `gameRules`         | `GameRules \| null`       | Wrapper around the current `CCSGameRulesProxy` entity (every mode but `NONE`)                                                                                               |
+| `entityMode`        | `EntityModeValue`         | The mode given to the constructor                                                                                                                                           |
 
 ### Cancelling a parse
 
 ```ts
-const parser = new DemoReader();
+const parser = new DemoReader({ entities: EntityMode.GAMEPLAY });
 
 parser.on('tickend', () => {
 	if (parser.currentTick >= 1000) parser.cancel();
 });
 
-await parser.parseDemo('demo.dem', { entities: EntityMode.ALL });
+await parser.parseDemo('demo.dem');
 ```
 
 `cancel()` aborts an in-flight parse. It destroys the underlying stream (if any), emits a `'cancel'` event, and then an `'end'` event with `{ status: 'cancelled' }`. Calling `cancel()` on a reader that has already ended throws; calling `parseDemo()` again returns a rejected promise. A synchronous cancellation listener exception is rethrown to the `cancel()` caller after terminal cleanup is attempted, and also rejects an active parse promise. When calling `cancel()` outside a parsing listener, handle both the synchronous call and the parse promise.

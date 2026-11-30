@@ -1,5 +1,5 @@
 // AUTO-GENERATED - DO NOT EDIT
-// Generated from demo: fut-vs-mouz-m3-nuke.dem on 2026-11-30 (build: 10955, patch: 14197)
+// Generated from demo: snapshot on 2026-11-30 (build: 10955, patch: 14197)
 
 /** Prefixes all keys of T with "P." */
 type Prefixed<P extends string, T> = {
@@ -3766,6 +3766,70 @@ export interface BaseEntity {
 
 /** All known entity class names */
 export type KnownClassName = keyof EntityTypeMap;
+
+/** Classes stored by every entity mode above `GAME_RULES` (players, weapons, projectiles, …). */
+export type GameplayClassName =
+	| "CAK47"
+	| "CBaseCSGrenadeProjectile"
+	| "CBaseGrenade"
+	| "CBasePlayerWeapon"
+	| "CC4"
+	| "CCSGameRulesProxy"
+	| "CCSPlayerController"
+	| "CCSPlayerPawn"
+	| "CCSPlayerResource"
+	| "CCSTeam"
+	| "CCSWeaponBaseGun"
+	| "CCSWeaponBaseShotgun"
+	| "CDEagle"
+	| "CDecoyGrenade"
+	| "CDecoyProjectile"
+	| "CFlashbang"
+	| "CFlashbangProjectile"
+	| "CHEGrenade"
+	| "CHEGrenadeProjectile"
+	| "CIncendiaryGrenade"
+	| "CInferno"
+	| "CItem_Healthshot"
+	| "CKnife"
+	| "CMolotovGrenade"
+	| "CMolotovProjectile"
+	| "CPlantedC4"
+	| "CSmokeGrenade"
+	| "CSmokeGrenadeProjectile"
+	| "CWeaponAug"
+	| "CWeaponAWP"
+	| "CWeaponBizon"
+	| "CWeaponCZ75a"
+	| "CWeaponElite"
+	| "CWeaponFamas"
+	| "CWeaponFiveSeven"
+	| "CWeaponG3SG1"
+	| "CWeaponGalilAR"
+	| "CWeaponGlock"
+	| "CWeaponHKP2000"
+	| "CWeaponM249"
+	| "CWeaponM4A1"
+	| "CWeaponM4A1Silencer"
+	| "CWeaponMAC10"
+	| "CWeaponMag7"
+	| "CWeaponMP5SD"
+	| "CWeaponMP7"
+	| "CWeaponMP9"
+	| "CWeaponNegev"
+	| "CWeaponNOVA"
+	| "CWeaponP250"
+	| "CWeaponP90"
+	| "CWeaponRevolver"
+	| "CWeaponSawedoff"
+	| "CWeaponSCAR20"
+	| "CWeaponSG556"
+	| "CWeaponSSG08"
+	| "CWeaponTaser"
+	| "CWeaponTec9"
+	| "CWeaponUMP45"
+	| "CWeaponUSPSilencer"
+	| "CWeaponXM1014";
 
 /** Get typed properties for a known entity class name */
 export type EntityProperties<T extends KnownClassName> = Partial<EntityTypeMap[T]>;

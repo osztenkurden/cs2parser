@@ -1,6 +1,28 @@
-export { EntityMode } from './parser/entities/types.js';
-export type { EntityClassFilter } from './parser/entities/types.js';
-export type { DemoInput, ParseOptions } from './parser/base.js';
+export { EntityMode } from './parser/entities/entityMode.js';
+export type {
+	EntityModeValue,
+	NoneMode,
+	GameRulesMode,
+	GameplayMode,
+	AllMode,
+	ClassPredicate,
+	StoredClass
+} from './parser/entities/entityMode.js';
+export type { DemoInput, ReaderOptions } from './parser/base.js';
+export type { ParseSettings } from './parser/entities/parseSession.js';
+export type { PipelineOption } from './parser/entities/entityPipeline.js';
+export type {
+	CoreReader,
+	ModeReader,
+	EntityCapability,
+	EntitySlot,
+	UnstoredEntity,
+	GameEventsFor,
+	GameEventsWithoutPlayers,
+	HasPlayers,
+	HasRules,
+	ReaderStoring
+} from './parser/readerTypes.js';
 export type { MetadataInput } from './parser/metadata.js';
 export { decodeEncryptionKey, extractPublicEncryptionKey } from './encryption/replayKeys.js';
 export type { ParseOutcome, BroadcastOutcome, ParseEnd } from './parser/entities/types.js';
@@ -45,7 +67,8 @@ export type {
 	AnyEntity,
 	EntityTypeMap,
 	EntityProperties,
-	KnownClassName
+	KnownClassName,
+	GameplayClassName
 } from './generated/entityTypes.js';
 export {
 	HttpBroadcastReader,

@@ -4,6 +4,7 @@ import {
 	DemoReader,
 	EntityMode,
 	TeamNumber,
+	type GameplayMode,
 	decodeSmokeVoxelJournal,
 	decodeSmokeVoxelFrame,
 	getSmokeVoxelStateAt
@@ -13,7 +14,7 @@ import type { UserCommand } from '../../src/parser/entities/types.js';
 const demoPath = process.env.CS2_DEMO_PATH ?? 'tests/fixtures/demo.dem';
 const demoAvailable = fs.existsSync(demoPath);
 
-// Every check that needs a complete ALL-mode parse shares this one pass; a full parse of the
+// Every check that needs a complete GAMEPLAY-mode parse shares this one pass; a full parse of the
 // fixture dominates suite time. Listeners only observe, so they cannot affect each other.
 const ACTIVE = 'CCSPlayerPawn.CCSPlayer_WeaponServices.m_hActiveWeapon';
 const VOXELS = 'CSmokeGrenadeProjectile.m_VoxelFrameData';
@@ -24,7 +25,7 @@ const angDiff = (a: number, b: number) => {
 	return d > 180 ? 360 - d : d;
 };
 
-let reader: DemoReader;
+let reader: DemoReader<GameplayMode>;
 let endCount = 0;
 let tickStarts = 0;
 const gameEventNames: string[] = [];
@@ -62,7 +63,7 @@ function observeLifecycle(reader: DemoReader) {
 // Regression: the WASM entity fast path skipped lifecycle notifications, so the equipment
 // tracker never saw weapon switches or ownership changes and Player.inventory went stale.
 // Comparing on every switch catches a missed one; the periodic sample catches drift in between.
-function observeInventory(reader: DemoReader) {
+function observeInventory(reader: DemoReader<GameplayMode>) {
 	const lastHandle = new Map<number, number>();
 	reader.on('tickend', tick => {
 		const periodic = tick % 64 === 0;
@@ -84,7 +85,7 @@ function observeInventory(reader: DemoReader) {
 	});
 }
 
-function observeUserCommands(reader: DemoReader) {
+function observeUserCommands(reader: DemoReader<GameplayMode>) {
 	const u = usercommands;
 	reader.on('debug', message => {
 		if (message.startsWith('usercommand:')) u.diagnostics.push(message);
@@ -144,7 +145,7 @@ function observeUserCommands(reader: DemoReader) {
 	});
 }
 
-function observeSmokes(reader: DemoReader) {
+function observeSmokes(reader: DemoReader<GameplayMode>) {
 	const seen = new Set<number>();
 	reader.on('tickend', () => {
 		for (let i = 0; i < reader.entities.length; i++) {
@@ -168,14 +169,14 @@ function observeSmokes(reader: DemoReader) {
 	});
 }
 
-describe.skipIf(!demoAvailable)('full ALL-mode demo parse', () => {
+describe.skipIf(!demoAvailable)('full GAMEPLAY-mode demo parse', () => {
 	beforeAll(async () => {
-		reader = new DemoReader();
+		reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		observeLifecycle(reader);
 		observeInventory(reader);
 		observeUserCommands(reader);
 		observeSmokes(reader);
-		expect(await reader.parseDemo(demoPath, { entities: EntityMode.ALL })).toEqual({ status: 'complete' });
+		expect(await reader.parseDemo(demoPath)).toEqual({ status: 'complete' });
 		expect(reader.header).not.toBeNull();
 	});
 

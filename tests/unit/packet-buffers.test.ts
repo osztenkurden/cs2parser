@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
 import { BinaryWriter } from '@bufbuild/protobuf/wire';
 import snappy from 'snappy';
-import { DemoReader, EntityMode } from '../../src/index.js';
+import { DemoReader } from '../../src/index.js';
 import { DemoReader as BrowserReader } from '../../src/browser.js';
+import type { BaseDemoReader } from '../../src/parser/base.js';
+import { Storage } from '../../src/parser/entities/entityMode.js';
 import { ParseSession } from '../../src/parser/entities/parseSession.js';
 import { EDemoCommands } from '../../src/ts-proto/demo.js';
 import { EBaseGameEvents } from '../../src/ts-proto/gameevents.js';
@@ -13,12 +15,12 @@ import { buildFragment } from './broadcast/helpers.js';
 const setup = (onEntity: (message: CSVCMsg_PacketEntities, baselines: Uint8Array[]) => void = () => {}) => {
 	const reader = new DemoReader();
 	const session = ParseSession.forBroadcast(
-		EntityMode.ALL,
+		Storage.ENTITIES,
 		queue => {
 			for (const [name, data] of queue) reader.emit(name, data as never);
 			queue.length = 0;
 		},
-		reader
+		reader as unknown as BaseDemoReader
 	);
 	// Isolate packet storage/order from the already separately tested field decoder.
 	Object.assign(session, { entityParser: { parseEntityPacket: onEntity }, baselines: [Uint8Array.of(42)] });
@@ -139,7 +141,7 @@ test('queued payloads are cleared when packet protobuf or entity decoding throws
 });
 
 test('tiny packets advertising huge messages reject before any body allocation or scratch growth', () => {
-	for (const mode of [EntityMode.ALL, EntityMode.NONE]) {
+	for (const mode of [Storage.ENTITIES, Storage.NONE]) {
 		for (const raw of [false, true]) {
 			for (const id of [
 				0,

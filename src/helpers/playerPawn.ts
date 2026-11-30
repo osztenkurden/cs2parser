@@ -1,6 +1,6 @@
 import type { BaseDemoReader as DemoReader } from '../parser/base.js';
 import type { Player } from './player.js';
-import { EntityHelper } from './entityHelper.js';
+import { EntityHelper, type HelperReader } from './entityHelper.js';
 
 const CELL_BITS = 9;
 const MAX_COORD = 1 << 14;
@@ -12,7 +12,7 @@ export interface Vector {
 }
 
 export class PlayerPawn extends EntityHelper<'CCSPlayerPawn'> {
-	constructor(parser: DemoReader, entityId: number) {
+	constructor(parser: HelperReader<'CCSPlayerPawn'>, entityId: number) {
 		super(parser, entityId);
 	}
 

@@ -1,5 +1,9 @@
 import type { BaseDemoReader as DemoReader } from '../parser/base.js';
 import type { EntityTypeMap, KnownClassName, TypedEntity } from '../generated/entityTypes.js';
+import type { ReaderStoring } from '../parser/readerTypes.js';
+
+/** A reader a helper for class C accepts: one whose entity mode stores C. */
+export type HelperReader<C extends KnownClassName> = ReaderStoring<C> | DemoReader;
 
 /**
  * Shared base class for entity-backed helpers (Player, PlayerPawn, Team, GameRules, …).
@@ -11,12 +15,20 @@ import type { EntityTypeMap, KnownClassName, TypedEntity } from '../generated/en
  * The base does not verify `className` at access time — instances are produced by
  * {@link DemoReader} factories that already discriminate on className and the relevant
  * caches are invalidated on `entitycreated` / `entitydeleted`.
+ *
+ * The constructor takes a reader whose entity mode stores `C`, so a helper for a class the
+ * mode leaves empty is a type error: `class Sky extends EntityHelper<'CEnvSky'>` needs a reader
+ * built with `EntityMode.gameplayWith(['CEnvSky'])` or `EntityMode.ALL`.
  */
 export abstract class EntityHelper<C extends KnownClassName> {
+	protected readonly _parser: DemoReader;
+
 	constructor(
-		protected readonly _parser: DemoReader,
+		parser: HelperReader<C>,
 		public readonly entityId: number
-	) {}
+	) {
+		this._parser = parser as DemoReader;
+	}
 
 	/** The raw, typed entity for this helper, or `undefined` if the slot has been freed. */
 	get entity(): TypedEntity<C> | undefined {

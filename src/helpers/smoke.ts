@@ -1,6 +1,6 @@
 import type { BaseDemoReader as DemoReader } from '../parser/base.js';
 import type { Vector } from './playerPawn.js';
-import { EntityHelper } from './entityHelper.js';
+import { EntityHelper, type HelperReader } from './entityHelper.js';
 import {
 	decodeSmokeVoxelJournal,
 	getSmokeOccupancyAt,
@@ -32,7 +32,7 @@ export class SmokeHelper extends EntityHelper<'CSmokeGrenadeProjectile'> {
 		threshold: number;
 		voxels: SmokeDensityVoxel[];
 	};
-	constructor(parser: DemoReader, entityId: number) {
+	constructor(parser: HelperReader<'CSmokeGrenadeProjectile'>, entityId: number) {
 		super(parser, entityId);
 	}
 

@@ -9,7 +9,7 @@ const source = (bytes: Uint8Array = checkpointDemo()) => blobDemoSource(new Blob
 test('one speculative read is bounded while paused and aborted on seek or cancellation', async () => {
 	for (const action of ['seek', 'cancel']) {
 		const bytes = checkpointDemo({ paddingBytes: 256 * 1024 });
-		const reader = new DemoReader();
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		let reads = 0;
 		let speculativeSignal: AbortSignal | undefined;
 		const ticks: number[] = [];
@@ -18,21 +18,18 @@ test('one speculative read is bounded while paused and aborted on seek or cancel
 			if (tick === 0) void reader.pause();
 		});
 		const paused = new Promise<void>(resolve => reader.once('paused', resolve));
-		const parsing = reader.parseDemo(
-			{
-				size: bytes.length,
-				async read(offset, length, signal) {
-					if (++reads === 2) {
-						speculativeSignal = signal;
-						await new Promise<void>((_resolve, reject) =>
-							signal!.addEventListener('abort', () => reject(signal!.reason), { once: true })
-						);
-					}
-					return bytes.subarray(offset, offset + length);
+		const parsing = reader.parseDemo({
+			size: bytes.length,
+			async read(offset, length, signal) {
+				if (++reads === 2) {
+					speculativeSignal = signal;
+					await new Promise<void>((_resolve, reject) =>
+						signal!.addEventListener('abort', () => reject(signal!.reason), { once: true })
+					);
 				}
-			},
-			{ entities: EntityMode.ALL }
-		);
+				return bytes.subarray(offset, offset + length);
+			}
+		});
 		await paused;
 		expect(reads).toBe(2);
 		expect(speculativeSignal?.aborted).toBe(false);
@@ -128,7 +125,7 @@ test('invalid raw demo signatures reject seeking before emitting ticks', async (
 });
 
 test('continuous parsing pauses after every effect and tickend; seek/resume uses the same promise and listeners', async () => {
-	const reader = new DemoReader();
+	const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 	const events: string[] = [];
 	let pause!: Promise<void>;
 	reader.on('tickstart', tick => {
@@ -138,7 +135,7 @@ test('continuous parsing pauses after every effect and tickend; seek/resume uses
 	reader.on('entitycreated', () => events.push('create'));
 	reader.on('tickend', tick => events.push(`end:${tick}`));
 	const paused = new Promise<void>(resolve => reader.once('paused', resolve));
-	const parsing = reader.parseDemo(source(), { entities: EntityMode.ALL });
+	const parsing = reader.parseDemo(source());
 	let finished = false;
 	void parsing.then(() => {
 		finished = true;
@@ -157,7 +154,7 @@ test('continuous parsing pauses after every effect and tickend; seek/resume uses
 });
 
 test('seeking directly from a paused event is allowed and does not await the async listener', async () => {
-	const reader = new DemoReader();
+	const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 	let work!: Promise<void>;
 	const ticks: number[] = [];
 	reader.on('tickstart', tick => ticks.push(tick));
@@ -170,7 +167,7 @@ test('seeking directly from a paused event is allowed and does not await the asy
 			reader.resume();
 		})();
 	});
-	await reader.parseDemo(source(), { entities: EntityMode.ALL });
+	await reader.parseDemo(source());
 	await work;
 	expect(ticks).toEqual([0, 41, 42]);
 });

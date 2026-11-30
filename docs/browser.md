@@ -10,10 +10,10 @@ Use the dedicated `cs2parser/browser` export. It shares the parser, entity helpe
 import { DemoReader, EntityMode } from 'cs2parser/browser';
 
 // file is a File from an <input type="file"> or drag-and-drop.
-const parser = new DemoReader();
+const parser = new DemoReader({ entities: EntityMode.GAMEPLAY });
 parser.gameEvents.on('player_death', event => console.log(event.weapon));
 parser.on('progress', bytesParsed => console.log(bytesParsed / file.size));
-const result = await parser.parseDemo(file.stream(), { entities: EntityMode.ALL });
+const result = await parser.parseDemo(file.stream());
 
 // Fetch a demo without buffering the whole response.
 const response = await fetch('/match.dem');

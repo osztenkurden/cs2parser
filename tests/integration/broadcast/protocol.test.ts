@@ -1,8 +1,8 @@
 import { describe, test, expect, spyOn } from 'bun:test';
 import snappy from 'snappy';
-import { DemoReader } from '../../../src/index.js';
+import { DemoReader, EntityMode } from '../../../src/index.js';
 import { DemoReader as BrowserReader } from '../../../src/browser.js';
-import { HttpBroadcastReader } from '../../../src/broadcast/index.js';
+import { HttpBroadcastReader, type HttpBroadcastOptions } from '../../../src/broadcast/index.js';
 import { EDemoCommands } from '../../../src/ts-proto/demo.js';
 import { buildFragment } from '../../unit/broadcast/helpers.js';
 import { MockBroadcastFetcher, type FragmentResponse } from './mock-fetcher.js';
@@ -294,13 +294,16 @@ describe('broadcast lifecycle safety', () => {
 	});
 
 	test('invalid session options leave the parser available', async () => {
+		expect(() => new DemoReader({ decryptionKey: new Uint8Array(1) })).toThrow('exactly 16 bytes');
 		const parser = new DemoReader();
 		const fetcher = new MockBroadcastFetcher({ sync: baseSync });
-		const reader = new HttpBroadcastReader(parser, 'https://unused.invalid/', {
-			fetcher,
-			decryptionKey: new Uint8Array(1)
-		});
-		await expect(reader.start()).rejects.toThrow('exactly 16 bytes');
+		// Reader options belong to the DemoReader constructor; the broadcast refuses them up front.
+		const decryptionKey = { fetcher, decryptionKey: new Uint8Array(16) } as HttpBroadcastOptions;
+		expect(() => new HttpBroadcastReader(parser, 'https://unused.invalid/', decryptionKey)).toThrow(TypeError);
+		const entities = { fetcher, entities: EntityMode.ALL } as HttpBroadcastOptions;
+		await expect(parser.parseHttpBroadcast('https://unused.invalid/', entities)).rejects.toThrow(
+			'moved to the DemoReader constructor'
+		);
 		expect(fetcher.calls).toHaveLength(0);
 		expect(parser.hasEnded).toBe(false);
 		expect(await parser.parseDemo(new Uint8Array(0))).toEqual({ status: 'incomplete' });

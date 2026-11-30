@@ -1,6 +1,6 @@
 # cs2parser 3.0 plan
 
-Status: draft, not scheduled. Nothing here is implemented yet.
+Status: implemented for 3.0 (2026-11-30). The 2.x additive rollout was skipped; 3.0 ships the breaking changes directly. See [MIGRATION.md](../MIGRATION.md#migrating-to-30) for the user-facing guide. Decisions on the open questions and deviations from this draft are listed under [Resolution](#resolution).
 
 Three connected changes:
 
@@ -164,3 +164,18 @@ In 3.0, breaking:
 2. Whether to add an exact mode without gameplay classes, such as `EntityMode.only([...])`.
 3. Whether constructor validation throws synchronously or waits for the first parse call, to keep the 2.1 contract.
 4. Whether `smokeDensityThreshold` stays mutable after construction.
+
+## Resolution
+
+1. The default stays `NONE`.
+2. `EntityMode.only([...])` is not added; it remains an easy addition.
+3. The constructor throws synchronously. Passing options to `parseDemo()` rejects with a `TypeError` that points to the constructor; reader options passed to a broadcast throw.
+4. `smokeDensityThreshold` is a constructor option and the setter stays.
+
+Deviations and details:
+
+- **Weapon detection** requires an item definition index *and* a clip (`m_iClip1`). An item definition index alone also matches wearables, chickens and the team intro positions, which the explicit definition is meant to drop. The definition lives in `src/parser/entities/gameplayClasses.ts`, shared by the runtime and the generator; `tests/unit/gameplayClasses.test.ts` checks the two agree on the serializer snapshot.
+- **`DemoReader` without a type argument** (and `DemoReader<any>`) is the core type: it accepts any reader and exposes only mode-independent members. Functions that need players take `DemoReader<GameplayMode>`, which accepts gameplay, `gameplayWith` and `ALL` readers.
+- **`EntityHelper<C>`** takes a reader that stores `C` through a type-only brand, so the check works for user subclasses without a runtime cost.
+- **`parser.entityMode`** exposes the mode given to the constructor.
+- The golden parity fixture records the class-set change as `gameplayClassSetCorrection`, audited by `scripts/audit-gameplay-classes.ts`.

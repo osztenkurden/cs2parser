@@ -1,5 +1,7 @@
 import { describe, expect, spyOn, test } from 'bun:test';
-import { DemoReader, EntityMode } from '../../src/index.js';
+import { DemoReader } from '../../src/index.js';
+import type { BaseDemoReader } from '../../src/parser/base.js';
+import { Storage } from '../../src/parser/entities/entityMode.js';
 import { ParseSession, type ParseSettings } from '../../src/parser/entities/parseSession.js';
 import type { UserCommand } from '../../src/parser/entities/types.js';
 import { CNETMsg_Tick, NET_Messages } from '../../src/ts-proto/networkbasetypes.js';
@@ -11,12 +13,12 @@ import { bytesField, networkPacket } from '../helpers/demo.js';
 const makeSession = (settings?: ParseSettings) => {
 	const reader = new DemoReader();
 	const session = ParseSession.forBroadcast(
-		EntityMode.NONE,
+		Storage.NONE,
 		queue => {
 			for (const [name, data] of queue) reader.emit(name, data as never);
 			queue.length = 0;
 		},
-		reader,
+		reader as unknown as BaseDemoReader,
 		settings
 	);
 	let tick = 0;

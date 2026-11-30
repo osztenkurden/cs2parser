@@ -25,7 +25,7 @@
 CS2 demo or GOTV relay ──► DemoReader ──► typed events + match state
 ```
 
-> **Before you start:** choose `EntityMode.ALL` for player helpers and full entity state. The default, `EntityMode.NONE`, skips entities. Use a new `DemoReader` for each demo or broadcast.
+> **Before you start:** pass `entities: EntityMode.GAMEPLAY` to the `DemoReader` constructor for player helpers and match state. The default, `EntityMode.NONE`, skips entities, and the reader's TypeScript type follows the mode you choose. Use a new `DemoReader` for each demo or broadcast.
 
 ## Quick start
 
@@ -44,7 +44,7 @@ Save as `parse-demo.mjs`:
 ```js
 import { DemoReader, EntityMode } from 'cs2parser';
 
-const parser = new DemoReader();
+const parser = new DemoReader({ entities: EntityMode.GAMEPLAY });
 
 parser.gameEvents.on('player_death', event => {
 	const attacker = event.attackerPlayer;
@@ -55,9 +55,7 @@ parser.gameEvents.on('player_death', event => {
 });
 
 try {
-	const outcome = await parser.parseDemo(process.argv[2] ?? 'demo.dem', {
-		entities: EntityMode.ALL
-	});
+	const outcome = await parser.parseDemo(process.argv[2] ?? 'demo.dem');
 
 	console.log('Parsing finished:', outcome.status);
 	for (const player of parser.playerControllers) {
@@ -83,13 +81,17 @@ Listeners run synchronously; promises returned by async listeners are not awaite
 
 ## Choose how much to parse
 
-| Mode                         | Available data                                            | Use it for                                         |
-| :--------------------------- | :-------------------------------------------------------- | :------------------------------------------------- |
-| `EntityMode.NONE` (default)  | Messages, game events, and basic player info; no entities | Event logs and rosters without full entity parsing |
-| `EntityMode.ONLY_GAME_RULES` | Game rules and derived round events                       | Round tracking without player entity state         |
-| `EntityMode.ALL`             | Full entity state, player helpers, teams, and smokes      | Player statistics, positions, and replay analysis  |
+Pass the mode to the constructor: `new DemoReader({ entities: EntityMode.GAMEPLAY })`.
 
-`event.player` and `event.attackerPlayer` require `EntityMode.ALL`. With `NONE`, use `parser.players` for basic names and Steam IDs. See [Players and pawns](docs/players.md) for lookups and [Game and parser events](docs/events.md) for round-event behavior.
+| Mode                           | Available data                                                      | Use it for                                         |
+| :----------------------------- | :------------------------------------------------------------------ | :------------------------------------------------- |
+| `EntityMode.NONE` (default)    | Messages, game events, and basic player info; no entities           | Event logs and rosters without full entity parsing |
+| `EntityMode.GAME_RULES`        | Game rules and derived round events                                 | Round tracking without player entity state         |
+| `EntityMode.GAMEPLAY`          | Players, pawns, teams, rules, C4, weapons, grenades and projectiles | Player statistics, positions, and replay analysis  |
+| `EntityMode.gameplayWith([…])` | Gameplay plus the classes you list, such as `CEnvSky`               | Map lighting, fog, or other world entities         |
+| `EntityMode.ALL`               | Every entity class, including map and world entities                | Full entity dumps                                  |
+
+The reader's type follows its mode: `playerControllers`, `event.attackerPlayer` and the other player members exist on a `GAMEPLAY` reader and are type errors on a `NONE` reader. With `NONE`, use `parser.players` for basic names and Steam IDs. See [Parsing demos](docs/parsing.md#entity-modes) for the full capability table, [Players and pawns](docs/players.md) for lookups and [Game and parser events](docs/events.md) for round-event behavior.
 
 ## Browser
 
@@ -99,11 +101,11 @@ Import from `cs2parser/browser` in your browser application:
 import { DemoReader, EntityMode } from 'cs2parser/browser';
 
 // file is a File from an <input type="file"> or drag-and-drop.
-const parser = new DemoReader();
+const parser = new DemoReader({ entities: EntityMode.GAMEPLAY });
 parser.gameEvents.on('player_death', event => console.log(event.weapon));
 parser.on('progress', bytesParsed => console.log(bytesParsed / file.size));
 
-const outcome = await parser.parseDemo(file, { entities: EntityMode.ALL });
+const outcome = await parser.parseDemo(file);
 console.log(outcome.status);
 ```
 
@@ -116,14 +118,12 @@ Connect to a CS2 GOTV HTTP relay and use the same events as demo parsing:
 ```ts
 import { DemoReader, EntityMode } from 'cs2parser';
 
-const parser = new DemoReader();
+const parser = new DemoReader({ entities: EntityMode.GAMEPLAY });
 parser.gameEvents.on('round_end', event => {
 	console.log('Round winner:', event.winner);
 });
 
-const outcome = await parser.parseHttpBroadcast('https://relay.example.com/match-id/', {
-	entities: EntityMode.ALL
-});
+const outcome = await parser.parseHttpBroadcast('https://relay.example.com/match-id/');
 console.log(outcome.status); // 'complete', 'timeout', or 'cancelled'
 ```
 
@@ -160,7 +160,7 @@ Metadata helpers read only the relevant parts of the demo. The browser export ac
 | [Examples](docs/examples.md)                   | Runnable scripts and command-line usage                            |
 | [Changelog](CHANGELOG.md)                      | Released changes                                                   |
 
-Upgrading from 1.x? See the [migration guide](MIGRATION.md).
+Upgrading from 2.x or 1.x? See the [migration guide](MIGRATION.md).
 
 ## Used by
 

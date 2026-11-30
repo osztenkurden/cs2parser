@@ -1,6 +1,7 @@
 import { expect, test, spyOn } from 'bun:test';
 import {
 	DemoReader,
+	EntityMode,
 	SmokeHelper,
 	SmokeDensitySimulation,
 	decodeSmokeVoxelJournal,
@@ -13,7 +14,7 @@ const bytes = Buffer.from(fixture.journalBase64, 'base64');
 const frames = decodeSmokeVoxelJournal(bytes);
 const end = (count: number) => frames.slice(0, count).reduce((n, f) => n + 4 + f.payload.length, 0);
 function setup(count = 1) {
-	const reader = new DemoReader();
+	const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 	const properties = {
 		'CSmokeGrenadeProjectile.m_VoxelFrameData': new Uint8Array(bytes),
 		'CSmokeGrenadeProjectile.m_nVoxelFrameDataSize': end(count),

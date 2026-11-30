@@ -1,6 +1,6 @@
 # Smokes
 
-Smoke helpers require `EntityMode.ALL` and demo patch versions above 13963.
+Smoke helpers need a reader with players (`EntityMode.GAMEPLAY`, `gameplayWith` or `ALL`) and demo patch versions above 13963.
 Seed decoding runs on demand; density simulation runs only when explicitly requested.
 
 ## Smoke helpers
@@ -10,15 +10,15 @@ Use `parser.smokes` for active smoke helpers or `parser.getSmoke(entityId)` for 
 ```ts
 import { DemoReader, EntityMode } from 'cs2parser';
 
-const parser = new DemoReader();
-parser.smokeDensityThreshold = 5; // Include cells with density > 5.
+// Include cells with density > 5 (the default; the setter also works).
+const parser = new DemoReader({ entities: EntityMode.GAMEPLAY, smokeDensityThreshold: 5 });
 parser.on('tickend', () => {
 	for (const smoke of parser.smokes) {
 		console.log(smoke.seeds); // Seed world positions: { x, y, z }[]
 		console.log(smoke.voxels); // Simulated cells: { x, y, z, density }[]
 	}
 });
-await parser.parseDemo('demo.dem', { entities: EntityMode.ALL });
+await parser.parseDemo('demo.dem');
 ```
 
 | Property | Returns |

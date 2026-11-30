@@ -13,6 +13,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { DemoReader } from '../src/index.js';
+import type { GameEvents } from '../src/parser/descriptors/gameEventEmitter.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -48,12 +49,14 @@ function eventNameToInterfaceName(name: string): string {
 }
 
 const reader = new DemoReader();
+// The public type of gameEvents hides the internal descriptor table.
+const gameEvents = reader.gameEvents as unknown as GameEvents;
 
 let listOfEvents = '';
 let interfaceContent = '';
 
 reader.on('gameeventlist', () => {
-	for (const descriptor of Object.values(reader.gameEvents._eventDescriptors)) {
+	for (const descriptor of Object.values(gameEvents._eventDescriptors)) {
 		if (!descriptor.name) continue;
 
 		let content = '';

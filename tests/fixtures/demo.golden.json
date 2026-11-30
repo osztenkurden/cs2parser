@@ -707,7 +707,7 @@
 	},
 	"simulationTimeScaleCorrection": {
 		"reason": "Decode m_flSimulationTime / m_flAnimTime (FloatSimulationTimeDecoder) as server ticks x 1/64, CS2's tick interval, instead of x 1/30 (a Dota leftover; values read about 2.13x too large). Audited by taking the prior parser output at every checkpoint and the final state, recovering each value's tick count as round(v x 30) (908 values, each checked to be an exact 1/30 multiple) and re-decoding it as ticks x 1/64, and confirming the result is byte-identical to the current canonical output.",
-		"sourceCommit": "uncommitted (2026-11-30, follows efe65a8)",
+		"sourceCommit": "8d891e2dd85d45ba1ca239b5ec888f28a87c360a",
 		"mode": "ALL",
 		"snapshots": [
 			{ "tick": 1, "entitiesSha256": "f5d40bc833d50ab3d136ccbfc550983d2ae25c21392408fceea18e02aab34850" },
@@ -721,5 +721,22 @@
 			{ "tick": 180000, "entitiesSha256": "f220a7ffd2418a3e19115cf033ac9f41884df221f24a8cf75f63c28fe45a3e37" }
 		],
 		"final": { "entitiesSha256": "ecd7ddf31fe6e77dc0f6994542369900ba74224f889020c6b93d0366813edfea" }
+	},
+	"gameplayClassSetCorrection": {
+		"reason": "v3 replaces the v2 gameplay class-name regex with an explicit definition (named players, pawns, teams, rules, player resource, inferno and planted C4; weapons with an item definition index and a clip; projectiles with a thrower). The golden ALL mode is v2's default gameplay filter, now EntityMode.GAMEPLAY. On this fixture the definition stops storing CVoteController, CPlayerVisibility, CPlayerSprayDecal and the four CCSGO_TeamIntro/TeamSelect position classes; it adds CItem_Healthshot, which has no instances here. Audited by taking the prior commit's every-class output (EntityMode.ALL with entityClasses 'all') at every checkpoint and the final state, emptying the properties of every class outside the new set, and confirming the result is byte-identical to the current EntityMode.GAMEPLAY output.",
+		"sourceCommit": "uncommitted (2026-11-30, follows 8d891e2)",
+		"mode": "ALL",
+		"snapshots": [
+			{ "tick": 1, "entitiesSha256": "1769672ab579d359d7707ddde7fab1c4e57ac453a474b137f8bd1f94d4e928d0" },
+			{ "tick": 1024, "entitiesSha256": "6b53f0a3b1483fef9cfc28452df0957e87f7d6745afb78b6cd8e45815917cd98" },
+			{ "tick": 16384, "entitiesSha256": "39b63150b657e8609d3e297bcf59ba14b349a0a03cbb5698a97db076ebba76d3" },
+			{ "tick": 32768, "entitiesSha256": "1d7d67ec82342a481e491ffcb87f3deb79a7bf6edf47ca879e137e358f44d743" },
+			{ "tick": 65536, "entitiesSha256": "68f6c089bf50fafdc098915aba97f988f52a5451de8b8a0add6fea023f5e9b7d" },
+			{ "tick": 98304, "entitiesSha256": "68acd72c4df3a56d80c2313606b464dcc222d03f486f00b4ce32fd0c3ac20f9f" },
+			{ "tick": 131072, "entitiesSha256": "d57a2d1e583ecdc7b4382bca3ecb7babe323c5aedff9a740f98aab17a6578691" },
+			{ "tick": 163840, "entitiesSha256": "95f07cbad3a1205bb2b9df3fa328803dcae89615512009dc9feb8dfa0c9d6d5c" },
+			{ "tick": 180000, "entitiesSha256": "b8c89256ac9fa3e346015329b36603f4ccd198ed8ebe8cc2c18c2c1d24de34d2" }
+		],
+		"final": { "entitiesSha256": "f3c0cc2acf64e83dde3d35afee3689cda3474db2659d23da7e8528faa19cb76b" }
 	}
 }

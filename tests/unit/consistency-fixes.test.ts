@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { DemoReader, EntityMode } from '../../src/index.js';
+import { DemoReader, EntityMode, type GameplayMode } from '../../src/index.js';
 import { annotateGameEvent } from '../../src/helpers/eventAnnotation.js';
+import type { BaseDemoReader } from '../../src/parser/base.js';
+import type { GameEvents } from '../../src/parser/descriptors/gameEventEmitter.js';
+import { Storage } from '../../src/parser/entities/entityMode.js';
 import { ParseSession } from '../../src/parser/entities/parseSession.js';
 import type { UserCommand } from '../../src/parser/entities/types.js';
 import { SVC_Messages } from '../../src/ts-proto/netmessages.js';
@@ -9,13 +12,18 @@ import { loadBundledEventDescriptors } from '../../src/broadcast/defaultEventDes
 import { buildFragment } from './broadcast/helpers.js';
 import { bytesField, networkPacket } from '../helpers/demo.js';
 
-const entity = (reader: DemoReader, id: number, className: string, properties: Record<string, unknown>) => {
+const entity = (
+	reader: DemoReader<GameplayMode>,
+	id: number,
+	className: string,
+	properties: Record<string, unknown>
+) => {
 	reader.entities[id] = { className, classId: 1, entityType: 0, properties };
 };
 
 describe('Player.isAlive follows the pawn', () => {
 	test('a dead pawn wins over the lagging controller flag', () => {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		entity(reader, 1, 'CCSPlayerController', {
 			'CCSPlayerController.m_bPawnIsAlive': true,
 			'CCSPlayerController.m_hPlayerPawn': 100
@@ -25,7 +33,7 @@ describe('Player.isAlive follows the pawn', () => {
 	});
 
 	test('without a pawn entity the controller flag is used', () => {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		entity(reader, 1, 'CCSPlayerController', {
 			'CCSPlayerController.m_bPawnIsAlive': true,
 			'CCSPlayerController.m_hPlayerPawn': 100
@@ -37,7 +45,7 @@ describe('Player.isAlive follows the pawn', () => {
 describe('pawn to controller', () => {
 	// A human (slot 3) taking over a bot (slot 1): both controllers point at the bot's pawn.
 	const takeover = (hController?: number) => {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		entity(reader, 2, 'CCSPlayerController', { 'CCSPlayerController.m_hPlayerPawn': 100 });
 		entity(reader, 4, 'CCSPlayerController', { 'CCSPlayerController.m_hPlayerPawn': 100 });
 		entity(
@@ -62,10 +70,10 @@ describe('pawn to controller', () => {
 
 describe('event annotation falls back to *_pawn handles', () => {
 	test('attacker and assister resolve through their pawns when the slot does not', () => {
-		const reader = new DemoReader();
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		entity(reader, 3, 'CCSPlayerController', { 'CCSPlayerController.m_hPlayerPawn': 120 });
 		entity(reader, 120, 'CCSPlayerPawn', {});
-		const event = annotateGameEvent(reader, 'player_death', {
+		const event = annotateGameEvent(reader as unknown as BaseDemoReader, 'player_death', {
 			userid: 0xffff,
 			attacker: 0xffff,
 			attacker_pawn: 120,
@@ -110,7 +118,8 @@ describe('game events before the event list', () => {
 		reader.header = { patch_version: 14197 } as DemoReader['header'];
 		reader.emit('gameevent', { eventid: footstep.eventid, keys: [] } as never);
 		reader.emit('gameeventlist', { descriptors: [{ eventid: footstep.eventid, name: 'renamed', keys: [] }] });
-		expect(reader.gameEvents._eventDescriptors[footstep.eventid!]!.name).toBe('renamed');
+		const gameEvents = reader.gameEvents as unknown as GameEvents;
+		expect(gameEvents._eventDescriptors[footstep.eventid!]!.name).toBe('renamed');
 	});
 });
 
@@ -131,12 +140,12 @@ describe('user commands inside FullPackets', () => {
 	const setup = () => {
 		const reader = new DemoReader();
 		const session = ParseSession.forBroadcast(
-			EntityMode.NONE,
+			Storage.NONE,
 			queue => {
 				for (const [name, data] of queue) reader.emit(name, data as never);
 				queue.length = 0;
 			},
-			reader
+			reader as unknown as BaseDemoReader
 		);
 		const commands: UserCommand[] = [];
 		reader.on('usercommand', command => commands.push(command));

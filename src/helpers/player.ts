@@ -2,7 +2,7 @@ import type { BaseDemoReader as DemoReader } from '../parser/base.js';
 import type { CMsgPlayerInfo } from '../ts-proto/networkbasetypes.js';
 import type { PlayerPawn, Vector } from './playerPawn.js';
 import type { Team } from './team.js';
-import { EntityHelper } from './entityHelper.js';
+import { EntityHelper, type HelperReader } from './entityHelper.js';
 
 const PLAYER_ENTITY_HANDLE_MISSING = 2047;
 
@@ -10,7 +10,7 @@ export class Player extends EntityHelper<'CCSPlayerController'> {
 	private cachedSteamIdValue: bigint | undefined;
 	private cachedSteamId = '';
 
-	constructor(parser: DemoReader, entityId: number) {
+	constructor(parser: HelperReader<'CCSPlayerController'>, entityId: number) {
 		super(parser, entityId);
 	}
 

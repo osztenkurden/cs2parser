@@ -13,9 +13,9 @@ import { readFileSync } from 'node:fs';
 import { DemoReader, extractPublicEncryptionKey } from 'cs2parser';
 
 const decryptionKey = extractPublicEncryptionKey(readFileSync('match.dem.info'));
-const reader = new DemoReader();
+const reader = new DemoReader({ decryptionKey });
 reader.on('chat', message => console.log(message.text));
-await reader.parseDemo('match.dem', { decryptionKey });
+await reader.parseDemo('match.dem');
 ```
 
 The `.dem.info` companion is saved alongside demos downloaded through the game's
@@ -37,7 +37,7 @@ continues to expose the original ciphertext.
 
 The browser export and HTTP broadcasts accept the same `decryptionKey` option.
 In a browser, pass the `.dem.info` file's bytes to `extractPublicEncryptionKey`.
-Sender `Player` helpers require `entities: EntityMode.ALL`, as with ordinary chat.
+Sender `Player` helpers need `entities: EntityMode.GAMEPLAY` (or another mode with players), as with ordinary chat.
 The `chat` payload also includes `playerInfo`, the sender's userinfo entry (name,
 Steam ID, and other roster fields), available without entity parsing. It is `null`
 for server messages or when the sender's userinfo is missing.

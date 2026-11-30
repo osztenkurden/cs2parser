@@ -5,12 +5,12 @@ Use `parseDemo()`, `pause()`, `seekTo(tick)` and `resume()` on the same `DemoRea
 ```ts
 import { DemoReader, EntityMode } from 'cs2parser/browser';
 
-const parser = new DemoReader();
+const parser = new DemoReader({ entities: EntityMode.GAMEPLAY });
 const controller = new AbortController();
 parser.on('tickend', tick => console.log(tick, parser.playerControllers));
 
 // file is a File from an <input type="file">.
-const parsing = parser.parseDemo(file, { entities: EntityMode.ALL });
+const parsing = parser.parseDemo(file);
 await parser.pause();
 const result = await parser.seekTo(10000, { signal: controller.signal });
 if (result.status === 'complete') parser.resume();
@@ -18,7 +18,7 @@ else parser.cancel();
 await parsing;
 ```
 
-Set `entities: EntityMode.ALL` for gameplay state. The default is `EntityMode.NONE`.
+Pass `entities: EntityMode.GAMEPLAY` to the constructor for gameplay state. The default is `EntityMode.NONE`.
 
 ## Supported inputs
 
@@ -114,9 +114,9 @@ that prefix; later targets reconstruct forward from its last checkpoint.
 await firstReader.parseDemo(stream);
 const index = firstReader.getSeekIndex();
 
-const replay = new DemoReader();
+const replay = new DemoReader({ entities: EntityMode.GAMEPLAY });
 replay.setSeekIndex(index);
-const parsing = replay.parseDemo(file, { entities: EntityMode.ALL });
+const parsing = replay.parseDemo(file);
 await replay.pause();
 const result = await replay.seekTo(roundStartTick);
 if (result.status === 'complete') replay.resume();
@@ -148,7 +148,7 @@ cumulative fetched bytes during seeking.
 The parser retains one live entity world, checkpoint metadata, FullPacket locations
 and decoding buffers. It does not retain per-tick snapshots.
 
-Set these limits in the `parseDemo()` options:
+Set these limits in the `DemoReader` constructor options:
 
 | Option | Default | Limit |
 | --- | --- | --- |

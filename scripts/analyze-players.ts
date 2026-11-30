@@ -10,7 +10,7 @@ import { DemoReader, EntityMode, type Player } from '../src/index.js';
 const demoPath = process.argv[2];
 if (!demoPath) throw new Error('Usage: bun scripts/analyze-players.ts <demo.dem>');
 
-const reader = new DemoReader();
+const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 type Row = ReturnType<typeof playerSnapshot> & {
 	shots: number;
 	eventKills: number;
@@ -140,7 +140,7 @@ reader.on('debug', message => {
 	if (!message.includes('Parsed demo in')) diagnostics.add(message);
 });
 
-const end = await reader.parseDemo(demoPath, { entities: EntityMode.ALL });
+const end = await reader.parseDemo(demoPath);
 snapshot();
 console.log(`${reader.header?.map_name ?? 'unknown map'} | tick ${reader.currentTick} | ${rounds} round ends`);
 console.log('Controller scores; shots, event K/D/A, headshots and commands observed in this recording:');

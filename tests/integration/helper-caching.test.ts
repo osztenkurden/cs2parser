@@ -1,21 +1,21 @@
 import { describe, test, expect, beforeAll } from 'bun:test';
-import { DemoReader, EntityMode } from '../../src/index.js';
+import { DemoReader, EntityMode, type GameplayMode } from '../../src/index.js';
 import fs from 'fs';
 
 const demoPath = process.env.CS2_DEMO_PATH ?? 'tests/fixtures/demo.dem';
 const demoAvailable = fs.existsSync(demoPath);
 
 describe.skipIf(!demoAvailable)('helper caching and player lookup', () => {
-	let reader: DemoReader;
+	let reader: DemoReader<GameplayMode>;
 
 	beforeAll(async () => {
-		reader = new DemoReader();
+		reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		reader.on('tickend', () => {
 			if (reader.currentTick >= 1000) {
 				reader.cancel();
 			}
 		});
-		await reader.parseDemo(demoPath, { entities: EntityMode.ALL });
+		await reader.parseDemo(demoPath);
 	});
 
 	test.each(['teams', 'playerControllers'] as const)('parser.%s returns identical instances across calls', key => {

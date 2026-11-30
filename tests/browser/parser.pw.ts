@@ -20,12 +20,10 @@ test('published browser export extracts a match key and decrypts public chat', a
 		async ({ demo, info }) => {
 			const moduleUrl = '/bundle.mjs';
 			const { DemoReader, extractPublicEncryptionKey } = (await import(moduleUrl)) as typeof Browser;
-			const reader = new DemoReader();
+			const reader = new DemoReader({ decryptionKey: extractPublicEncryptionKey(Uint8Array.from(info)) });
 			const texts: string[] = [];
 			reader.on('chat', message => texts.push(message.text));
-			const end = await reader.parseDemo(new Blob([Uint8Array.from(demo)]).stream(), {
-				decryptionKey: extractPublicEncryptionKey(Uint8Array.from(info))
-			});
+			const end = await reader.parseDemo(new Blob([Uint8Array.from(demo)]).stream());
 			return { texts, end, nodeGlobals: 'Buffer' in globalThis || 'process' in globalThis };
 		},
 		{ demo: [...demo], info: [...info] }
@@ -178,9 +176,10 @@ test('real demo deep parity: ALL / fetch stream', async ({ page, request }) => {
 		const { DemoReader, EntityMode, captureParity } = (await import(moduleUrl)) as BrowserTestModule;
 		const response = await fetch('/real.dem');
 		if (!response.ok) throw new Error(`Fixture HTTP ${response.status}`);
-		const reader = new DemoReader();
+		// Parity mode 'ALL' is v2's default gameplay filter, v3 EntityMode.GAMEPLAY.
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
 		const capture = captureParity(reader, 'ALL');
-		const result = await reader.parseDemo(response.body!, { entities: EntityMode.ALL });
+		const result = await reader.parseDemo(response.body!);
 		if (result.status !== 'complete') throw new Error(`Browser parse ${result.status}`);
 		return {
 			parity: await capture.finish(),
