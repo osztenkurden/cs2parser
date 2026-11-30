@@ -1,40 +1,25 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
-import { DemoReader, EntityMode, type EntityModeValue } from '../../src/index.js';
-import { DemoReader as BrowserReader } from '../../src/browser.js';
-import { captureParity, chunkedDemo, PARITY_CHUNK_SIZES, type ParityMode } from '../helpers/parity.js';
+import { existsSync } from 'node:fs';
+import { DemoReader, EntityMode } from '../../src/index.js';
+import { captureParity } from '../helpers/parity.js';
 
 const demoPath = process.env.CS2_DEMO_PATH ?? 'tests/fixtures/demo.dem';
 
-const MODES: Record<ParityMode, EntityModeValue> = {
-	NONE: EntityMode.NONE,
-	ONLY_GAME_RULES: EntityMode.GAME_RULES,
-	ALL: EntityMode.GAMEPLAY
-};
-
-type Reader = DemoReader | BrowserReader;
-
 /** Entity lifecycle events in delivery order, with the tick each one arrived on. */
-const captureLifecycle = (reader: Reader) => {
+const captureLifecycle = (reader: DemoReader) => {
 	const log: unknown[] = [];
 	reader.on('entitycreated', entity => log.push(['created', reader.currentTick, entity]));
 	reader.on('entitydeleted', id => log.push(['deleted', reader.currentTick, id]));
 	return log;
 };
 
-const parse = async (mode: ParityMode, pipeline: boolean, browser?: { chunkSize: number }) => {
-	const options = { entities: MODES[mode], pipeline };
-	const reader = browser ? new BrowserReader(options) : new DemoReader(options);
-	const capture = captureParity(reader, mode);
+// A pipelined GAME_RULES parse (browser, chunked Web stream) is held to the golden in
+// parser-parity.test.ts; this file compares GAMEPLAY against a sequential parse, lifecycle included.
+const parse = async (pipeline: boolean) => {
+	const reader = new DemoReader({ entities: EntityMode.GAMEPLAY, pipeline });
+	const capture = captureParity(reader, 'ALL');
 	const lifecycle = captureLifecycle(reader);
-	let outcome;
-	if (browser) {
-		const bytes = readFileSync(demoPath);
-		const view = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-		outcome = await (reader as BrowserReader).parseDemo(chunkedDemo(view, browser.chunkSize));
-	} else {
-		outcome = await (reader as DemoReader).parseDemo(demoPath);
-	}
+	const outcome = await reader.parseDemo(demoPath);
 	return { outcome, parity: await capture.finish(), lifecycle };
 };
 
@@ -57,18 +42,10 @@ describe('entity pipeline options', () => {
 
 describe.skipIf(!existsSync(demoPath))('entity pipeline on a real demo', () => {
 	test('GAMEPLAY: delivers the same state, events and entity lifecycle as a sequential parse', async () => {
-		const sequential = await parse('ALL', false);
-		const pipelined = await parse('ALL', true);
+		const sequential = await parse(false);
+		const pipelined = await parse(true);
 		expect(pipelined.outcome).toEqual({ status: 'complete' });
 		expect(pipelined.lifecycle.length).toBe(sequential.lifecycle.length);
-		expect(pipelined.lifecycle).toEqual(sequential.lifecycle);
-		expect(pipelined.parity).toEqual(sequential.parity);
-	}, 300000);
-
-	test('GAME_RULES: a chunked Web stream through the pipeline matches a sequential parse', async () => {
-		const sequential = await parse('ONLY_GAME_RULES', false);
-		const pipelined = await parse('ONLY_GAME_RULES', true, { chunkSize: PARITY_CHUNK_SIZES[2] });
-		expect(pipelined.outcome).toEqual({ status: 'complete' });
 		expect(pipelined.lifecycle).toEqual(sequential.lifecycle);
 		expect(pipelined.parity).toEqual(sequential.parity);
 	}, 300000);

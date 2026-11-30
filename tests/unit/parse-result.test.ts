@@ -249,14 +249,16 @@ test('missing files reject without diagnostic listeners', async () => {
 });
 
 test.each([DemoReader, BrowserDemoReader])('invalid options throw from the constructor (%p)', Reader => {
-	for (const opts of [
-		null,
-		{ decryptionKey: new Uint8Array(1) },
-		{ entities: 99 },
-		{ stream: false },
-		{ entityClasses: 'all' }
-	])
+	for (const [opts, message] of [
+		[null, 'options must be an object'],
+		[{ decryptionKey: new Uint8Array(1) }, 'exactly 16 bytes'],
+		[{ entities: 99 }, 'Numeric entity modes were removed'],
+		[{ stream: false }, 'stream option was removed'],
+		[{ entityClasses: 'all' }, 'entityClasses was removed']
+	] as const) {
 		expect(() => new Reader(opts as any)).toThrow(TypeError);
+		expect(() => new Reader(opts as any)).toThrow(message);
+	}
 });
 
 test.each([DemoReader, BrowserDemoReader])('per-call options do not consume input or reserve %p', async Reader => {

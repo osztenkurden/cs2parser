@@ -61,22 +61,21 @@ describe('gameplay class definition', () => {
 const demoPath = process.env.CS2_DEMO_PATH ?? 'tests/fixtures/demo.dem';
 
 describe.skipIf(!existsSync(demoPath))('gameplay classes on a real demo', () => {
-	test('GAMEPLAY stores properties only for gameplay classes and gameplayWith adds the listed ones', async () => {
+	// What GAMEPLAY stores across the whole demo is held to the golden by parser-parity.test.ts
+	// (gameplayClassSetCorrection hashes every entity at each checkpoint). Map entities such as
+	// CEnvSky exist from signon, so one look early in the demo shows what gameplayWith adds.
+	test('gameplayWith stores its listed classes on top of the gameplay set', async () => {
 		const gameplay = new Set(generated());
-		const stored = async (reader: DemoReader<typeof EntityMode.ALL>) => {
-			const classes = new Set<string>();
-			reader.on('tickend', () => {
-				for (const entity of reader.entities)
-					if (entity && Object.keys(entity.properties).length > 0) classes.add(entity.className);
-			});
-			await reader.parseDemo(demoPath);
-			return classes;
-		};
-		const asAll = (reader: object) => reader as unknown as DemoReader<typeof EntityMode.ALL>;
-		const game = await stored(asAll(new DemoReader({ entities: EntityMode.GAMEPLAY })));
-		for (const name of game) expect(gameplay.has(name)).toBe(true);
-		expect(game.has('CCSPlayerController')).toBe(true);
-		const withSky = await stored(asAll(new DemoReader({ entities: EntityMode.gameplayWith(['CEnvSky']) })));
-		expect([...withSky].sort()).toEqual([...game, 'CEnvSky'].sort());
+		const reader = new DemoReader({ entities: EntityMode.gameplayWith(['CEnvSky']) });
+		const stored = new Set<string>();
+		reader.on('tickend', tick => {
+			if (tick < 1024) return;
+			for (const entity of reader.entities)
+				if (entity && Object.keys(entity.properties).length > 0) stored.add(entity.className);
+			reader.cancel();
+		});
+		expect(await reader.parseDemo(demoPath)).toEqual({ status: 'cancelled' });
+		expect(stored.has('CCSPlayerController')).toBe(true);
+		expect([...stored].filter(name => !gameplay.has(name))).toEqual(['CEnvSky']);
 	}, 300000);
 });

@@ -278,10 +278,14 @@ describe.skipIf(!existsSync(demoPath))('real demo deep parser parity', () => {
 			);
 		});
 
-		// Cover each mode and browser transport once rather than their cross-product.
+		// Cover each mode and browser transport once rather than their cross-product. The GAME_RULES
+		// run also goes through the entity pipeline, so its output is held to the golden-checked
+		// sequential result; entity-pipeline.test.ts covers GAMEPLAY's event and lifecycle order.
 		const chunkSize = mode === 'NONE' ? 0 : mode === 'ALL' ? PARITY_CHUNK_SIZES[0] : PARITY_CHUNK_SIZES[2];
-		test(`${mode}: browser ${chunkSize ? `Web stream / ${chunkSize} bytes` : 'Uint8Array'} deep parity`, async () => {
-			const reader = new BrowserReader({ entities: PARITY_ENTITY_MODES[mode] });
+		const pipeline = mode === 'ONLY_GAME_RULES';
+		const transport = chunkSize ? `Web stream / ${chunkSize} bytes` : 'Uint8Array';
+		test(`${mode}: browser ${transport}${pipeline ? ', pipelined,' : ''} deep parity`, async () => {
+			const reader = new BrowserReader({ entities: PARITY_ENTITY_MODES[mode], pipeline });
 			const capture = captureParity(reader, mode);
 			const view = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 			const source = chunkSize ? chunkedDemo(view, chunkSize) : view;

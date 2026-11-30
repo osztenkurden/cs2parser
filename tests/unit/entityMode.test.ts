@@ -46,15 +46,14 @@ describe('EntityMode values', () => {
 });
 
 describe('reader options', () => {
+	// Option shapes that throw a TypeError (and per-call options) are covered for both exports in
+	// parse-result.test.ts.
 	test('the constructor keeps the mode and validates synchronously', () => {
 		expect(new DemoReader().entityMode).toBe(EntityMode.NONE);
 		expect(new DemoReader({ entities: EntityMode.ALL }).entityMode).toBe(EntityMode.ALL);
 		expect(new DemoReader({ smokeDensityThreshold: 9 }).smokeDensityThreshold).toBe(9);
 		expect(() => new DemoReader({ smokeDensityThreshold: -1 })).toThrow(RangeError);
 		expect(() => new DemoReader({ maxFrameBytes: 0 })).toThrow(RangeError);
-		expect(() => new DemoReader(null as never)).toThrow(TypeError);
-		expect(() => new DemoReader({ entityClasses: 'all' } as never)).toThrow(/entityClasses was removed/);
-		expect(() => new DemoReader({ stream: false } as never)).toThrow(/stream option was removed/);
 	});
 
 	test('options are copied: later changes to the key do not affect the reader', () => {
@@ -63,17 +62,6 @@ describe('reader options', () => {
 		key.fill(2);
 		expect(Array.from(reader._sessionOptions.decryptionKey!)).toEqual(Array(16).fill(1));
 		expect(Object.isFrozen(reader._sessionOptions)).toBe(true);
-	});
-
-	test('per-call options reject and leave the reader usable', async () => {
-		const reader = new DemoReader();
-		// A v2-style call from JavaScript; TypeScript already rejects the second argument.
-		const parseV2 = reader.parseDemo as (source: Uint8Array, options: object) => Promise<unknown>;
-		await expect(parseV2.call(reader, new Uint8Array(0), {})).rejects.toThrow(
-			/moved to the DemoReader constructor/
-		);
-		expect(reader.hasEnded).toBe(false);
-		expect(await reader.parseDemo(new Uint8Array(0))).toEqual({ status: 'incomplete' });
 	});
 
 	test('broadcasts take only transport options', async () => {
