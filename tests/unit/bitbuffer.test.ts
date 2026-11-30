@@ -474,8 +474,13 @@ describe('BitBuffer', () => {
 			// Together: 0b00000000010 = 0x002
 			const bb = makeBuf(0x02, 0x00, 0x00, 0x00);
 			const result = bb.decodeNormal();
-			// length=1, result = 1 * (1/2048 - 1) = 1/2048 - 1
-			expect(result).toBeCloseTo(1 * (1 / 2048 - 1), 10);
+			// length=1 of 2047 (an 11-bit fraction where 2047 is exactly 1.0)
+			expect(result).toBeCloseTo(1 / 2047, 10);
+		});
+
+		test('reads the full-length normal as exactly 1', () => {
+			// isNegative = 0, then 11 bits all set: 0b11111111111_0 = 0xffe
+			expect(makeBuf(0xfe, 0x0f, 0x00, 0x00).decodeNormal()).toBe(1);
 		});
 
 		test('reads negative normal', () => {
@@ -484,7 +489,7 @@ describe('BitBuffer', () => {
 			// byte 0: bit0=1, bits1-7=1000000 -> 0b00000011 = 0x03
 			const bb = makeBuf(0x03, 0x00, 0x00, 0x00);
 			const result = bb.decodeNormal();
-			expect(result).toBeCloseTo(-(1 * (1 / 2048 - 1)), 10);
+			expect(result).toBeCloseTo(-1 / 2047, 10);
 		});
 	});
 

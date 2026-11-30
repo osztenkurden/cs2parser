@@ -109,6 +109,10 @@
       "m_vecCsViewPunchAngle": "[number, number, number]"
     },
     "CCSGameRules": {
+      "CCSGameModeRules_ArmsRace.m_WeaponSequence": "string[]",
+      "CCSGameModeRules_Deathmatch.m_flDMBonusStartTime": "number",
+      "CCSGameModeRules_Deathmatch.m_flDMBonusTimeLength": "number",
+      "CCSGameModeRules_Deathmatch.m_sDMBonusWeapon": "string",
       "m_arrProhibitedItemIndices": "Uint16Array",
       "m_arrTournamentActiveCasterAccounts": "Uint32Array",
       "m_bAnyHostageReached": "boolean",
@@ -604,7 +608,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -728,7 +732,7 @@
         "m_ubInterpolationFrame": "number",
         "m_vAlternateColor": "[number, number, number]",
         "m_vBakeSpecularToCubemapsSize": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_VisClusters": "Uint16Array",
         "m_vPrecomputedBoundsMaxs": "[number, number, number]",
         "m_vPrecomputedBoundsMins": "[number, number, number]",
@@ -838,7 +842,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CBaseButton": {
@@ -915,7 +919,7 @@
         "m_szDisplayText": "string",
         "m_ubInterpolationFrame": "number",
         "m_usable": "boolean",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CBaseCombatCharacter": {
@@ -1000,7 +1004,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CBaseCSGrenadeProjectile": {
@@ -1094,7 +1098,7 @@
         "m_ubInterpolationFrame": "number",
         "m_vecExplodeEffectOrigin": "[number, number, number]",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vecVelocity.m_vecX": "number",
         "m_vecVelocity.m_vecY": "number",
         "m_vecVelocity.m_vecZ": "number",
@@ -1174,7 +1178,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CBaseEntity": {
@@ -1290,7 +1294,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vecVelocity.m_vecX": "number",
         "m_vecVelocity.m_vecY": "number",
         "m_vecVelocity.m_vecZ": "number"
@@ -1367,7 +1371,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CBasePlayerController": {
@@ -1524,7 +1528,7 @@
         "m_ubInterpolationFrame": "number",
         "m_vecBaseVelocity": "[number, number, number]",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vecVelocity.m_vecX": "number",
         "m_vecVelocity.m_vecY": "number",
         "m_vecVelocity.m_vecZ": "number",
@@ -1642,7 +1646,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CBaseToggle": {
@@ -1716,7 +1720,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CBaseTrigger": {
@@ -1792,7 +1796,7 @@
         "m_nSubclassID": "number",
         "m_spawnflags": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CBeam": {
@@ -1898,7 +1902,7 @@
         "m_nSubclassID": "number",
         "m_spawnflags": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CBreakable": {
@@ -1972,7 +1976,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CBreakableProp": {
@@ -2056,7 +2060,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CBrokenGlassTrap": {
@@ -2130,7 +2134,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CC4": {
@@ -2282,7 +2286,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint"
       }
     },
@@ -2357,7 +2361,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CChicken": {
@@ -2460,7 +2464,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CCitadelSoundOpvarSetOBB": {
@@ -2591,7 +2595,7 @@
         "m_nSubclassID": "number",
         "m_spawnflags": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_Weight": "number"
       }
     },
@@ -3401,7 +3405,7 @@
         "m_spawnflags": "number",
         "m_strMinimapName": "string",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CCSObservableElement": {
@@ -3570,7 +3574,7 @@
         "m_ubInterpolationFrame": "number",
         "m_vecBaseVelocity": "[number, number, number]",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vecVelocity.m_vecX": "number",
         "m_vecVelocity.m_vecY": "number",
         "m_vecVelocity.m_vecZ": "number",
@@ -3894,7 +3898,7 @@
         "m_vecBaseVelocity": "[number, number, number]",
         "m_vecForce": "[number, number, number]",
         "m_vecPlayerPatchEconIndices": "Uint32Array",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vecVelocity.m_vecX": "number",
         "m_vecVelocity.m_vecY": "number",
         "m_vecVelocity.m_vecZ": "number",
@@ -4040,7 +4044,7 @@
         "m_ubInterpolationFrame": "number",
         "m_vecBaseVelocity": "[number, number, number]",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vecVelocity.m_vecX": "number",
         "m_vecVelocity.m_vecY": "number",
         "m_vecVelocity.m_vecZ": "number",
@@ -4258,7 +4262,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -4406,7 +4410,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint"
       }
     },
@@ -4556,7 +4560,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -4717,7 +4721,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint"
       }
     },
@@ -4813,7 +4817,7 @@
         "m_ubInterpolationFrame": "number",
         "m_vecExplodeEffectOrigin": "[number, number, number]",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vecVelocity.m_vecX": "number",
         "m_vecVelocity.m_vecY": "number",
         "m_vecVelocity.m_vecZ": "number",
@@ -4899,7 +4903,7 @@
         "m_Radius": "number",
         "m_SpotRadius": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CDynamicProp": {
@@ -4985,7 +4989,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CEconEntity": {
@@ -5089,7 +5093,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CEconWearable": {
@@ -5193,7 +5197,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CEntityDissolve": {
@@ -5277,7 +5281,7 @@
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
         "m_vDissolverOrigin": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CEntityFlame": {
@@ -5578,7 +5582,7 @@
         "m_nRenderOrder": "number",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CEnvDetailController": {
@@ -5746,7 +5750,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vTintColor": "number",
         "m_vTintColorLightingOnly": "number"
       }
@@ -5955,7 +5959,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CFish": {
@@ -6126,7 +6130,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint"
       }
     },
@@ -6221,7 +6225,7 @@
         "m_ubInterpolationFrame": "number",
         "m_vecExplodeEffectOrigin": "[number, number, number]",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vecVelocity.m_vecX": "number",
         "m_vecVelocity.m_vecY": "number",
         "m_vecVelocity.m_vecZ": "number",
@@ -6332,7 +6336,7 @@
         "m_source": "string",
         "m_spawnflags": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CFuncBrush": {
@@ -6406,7 +6410,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CFuncConveyor": {
@@ -6488,7 +6492,7 @@
         "m_nTransitionStartTick": "number",
         "m_ubInterpolationFrame": "number",
         "m_vecMoveDirEntitySpace": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CFuncElectrifiedVolume": {
@@ -6563,7 +6567,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CFuncLadder": {
@@ -6642,7 +6646,7 @@
         "m_vecLadderDir": "[number, number, number]",
         "m_vecPlayerMountPositionBottom": "[number, number, number]",
         "m_vecPlayerMountPositionTop": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CFuncMonitor": {
@@ -6724,7 +6728,7 @@
         "m_nSubclassID": "number",
         "m_targetCamera": "string",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CFuncMoveLinear": {
@@ -6799,7 +6803,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vecVelocity.m_vecX": "number",
         "m_vecVelocity.m_vecY": "number",
         "m_vecVelocity.m_vecZ": "number"
@@ -6876,7 +6880,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CFuncRetakeBarrier": {
@@ -6962,7 +6966,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CFuncRotating": {
@@ -7036,7 +7040,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CFuncTrackTrain": {
@@ -7110,7 +7114,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CFuncWater": {
@@ -7184,7 +7188,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CGradientFog": {
@@ -7412,7 +7416,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint"
       }
     },
@@ -7507,7 +7511,7 @@
         "m_ubInterpolationFrame": "number",
         "m_vecExplodeEffectOrigin": "[number, number, number]",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vecVelocity.m_vecX": "number",
         "m_vecVelocity.m_vecY": "number",
         "m_vecVelocity.m_vecZ": "number",
@@ -7616,7 +7620,7 @@
         "m_reuseTimer.m_timestamp": "number",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vecViewOffset.m_vecX": "number",
         "m_vecViewOffset.m_vecY": "number",
         "m_vecViewOffset.m_vecZ": "number",
@@ -7704,7 +7708,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CHostageRescueZone": {
@@ -7780,7 +7784,7 @@
         "m_nSubclassID": "number",
         "m_spawnflags": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CIncendiaryGrenade": {
@@ -7939,7 +7943,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint"
       }
     },
@@ -8023,7 +8027,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CInfoFan": {
@@ -8348,7 +8352,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint"
       }
     },
@@ -8435,7 +8439,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CKnife": {
@@ -8582,7 +8586,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint"
       }
     },
@@ -8658,7 +8662,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CLightEntity": {
@@ -8733,7 +8737,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CLightEnvironmentEntity": {
@@ -8808,7 +8812,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CLightOrthoEntity": {
@@ -8883,7 +8887,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CLightSpotEntity": {
@@ -8958,7 +8962,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CMapVetoPickController": {
@@ -9073,7 +9077,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CMolotovGrenade": {
@@ -9232,7 +9236,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint"
       }
     },
@@ -9328,7 +9332,7 @@
         "m_ubInterpolationFrame": "number",
         "m_vecExplodeEffectOrigin": "[number, number, number]",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vecVelocity.m_vecX": "number",
         "m_vecVelocity.m_vecY": "number",
         "m_vecVelocity.m_vecZ": "number",
@@ -9458,7 +9462,7 @@
         "m_ubInterpolationFrame": "number",
         "m_vAlternateColor": "[number, number, number]",
         "m_vBakeSpecularToCubemapsSize": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_VisClusters": "Uint16Array",
         "m_vPrecomputedBoundsMaxs": "[number, number, number]",
         "m_vPrecomputedBoundsMins": "[number, number, number]",
@@ -9572,12 +9576,12 @@
         "m_nEffectState": "number",
         "m_nPlatformType": "number",
         "m_nSubclassID": "number",
-        "m_PathNodes_Color": "number[]",
+        "m_PathNodes_Color": "[number, number, number][]",
         "m_PathNodes_PinEnabled": "boolean[]",
-        "m_PathNodes_Position": "number[]",
+        "m_PathNodes_Position": "[number, number, number][]",
         "m_PathNodes_RadiusScale": "Float32Array",
-        "m_PathNodes_TangentIn": "number[]",
-        "m_PathNodes_TangentOut": "number[]",
+        "m_PathNodes_TangentIn": "[number, number, number][]",
+        "m_PathNodes_TangentOut": "[number, number, number][]",
         "m_ubInterpolationFrame": "number"
       }
     },
@@ -9708,7 +9712,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CPhysicsProp": {
@@ -9794,7 +9798,7 @@
         "m_spawnflags": "number",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CPhysicsPropMultiplayer": {
@@ -9880,7 +9884,7 @@
         "m_spawnflags": "number",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CPhysMagnet": {
@@ -9964,7 +9968,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CPlantedC4": {
@@ -10076,7 +10080,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CPlayerPing": {
@@ -10195,7 +10199,7 @@
         "m_vecEndPos": "[number, number, number]",
         "m_vecLeft": "[number, number, number]",
         "m_vecNormal": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vecStart": "[number, number, number]"
       }
     },
@@ -10355,7 +10359,7 @@
         "m_PanelClassName": "string",
         "m_PanelID": "string",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CPointClientUIWorldPanel": {
@@ -10459,7 +10463,7 @@
         "m_unOwnerContext": "number",
         "m_unVerticalAlign": "number",
         "m_vecCSSClasses": "string[]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CPointClientUIWorldTextPanel": {
@@ -10564,7 +10568,7 @@
         "m_unOwnerContext": "number",
         "m_unVerticalAlign": "number",
         "m_vecCSSClasses": "string[]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CPointCommentaryNode": {
@@ -10658,7 +10662,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CPointEntity": {
@@ -10843,7 +10847,7 @@
         "m_nReorientMode": "number",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CPostProcessingVolume": {
@@ -10931,7 +10935,7 @@
         "m_nSubclassID": "number",
         "m_spawnflags": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CPrecipitation": {
@@ -11007,7 +11011,7 @@
         "m_nSubclassID": "number",
         "m_spawnflags": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CPrecipitationBlocker": {
@@ -11081,7 +11085,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CPropDoorRotating": {
@@ -11174,7 +11178,7 @@
         "m_spawnflags": "number",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CPulseGameBlackboard": {
@@ -11289,14 +11293,14 @@
         "m_nRenderFX": "bigint",
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
-        "m_ragAngles": "number[]",
+        "m_ragAngles": "[number, number, number][]",
         "m_RagdollPose.m_hOwner": "number",
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ragEnabled": "boolean[]",
-        "m_ragPos": "number[]",
+        "m_ragPos": "[number, number, number][]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CRagdollPropAttached": {
@@ -11380,15 +11384,15 @@
         "m_nRenderFX": "bigint",
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
-        "m_ragAngles": "number[]",
+        "m_ragAngles": "[number, number, number][]",
         "m_ragdollAttachedObjectIndex": "number",
         "m_RagdollPose.m_hOwner": "number",
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ragEnabled": "boolean[]",
-        "m_ragPos": "number[]",
+        "m_ragPos": "[number, number, number][]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CRectLight": {
@@ -11511,7 +11515,7 @@
         "m_ubInterpolationFrame": "number",
         "m_vAlternateColor": "[number, number, number]",
         "m_vBakeSpecularToCubemapsSize": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_VisClusters": "Uint16Array",
         "m_vPrecomputedBoundsMaxs": "[number, number, number]",
         "m_vPrecomputedBoundsMins": "[number, number, number]",
@@ -11674,13 +11678,13 @@
         "m_ShardDesc.m_nModelID": "number",
         "m_ShardDesc.m_solid": "number",
         "m_ShardDesc.m_SurfacePropStringToken": "number",
-        "m_ShardDesc.m_vecPanelSize": "[number, number, number]",
-        "m_ShardDesc.m_vecPanelVertices": "number[]",
-        "m_ShardDesc.m_vecStressPositionA": "[number, number, number]",
-        "m_ShardDesc.m_vecStressPositionB": "[number, number, number]",
-        "m_ShardDesc.m_vInitialPanelVertices": "number[]",
+        "m_ShardDesc.m_vecPanelSize": "[number, number]",
+        "m_ShardDesc.m_vecPanelVertices": "[number, number][]",
+        "m_ShardDesc.m_vecStressPositionA": "[number, number]",
+        "m_ShardDesc.m_vecStressPositionB": "[number, number]",
+        "m_ShardDesc.m_vInitialPanelVertices": "[number, number, number, number][]",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CSkyCamera": {
@@ -11957,7 +11961,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint"
       }
     },
@@ -12058,7 +12062,7 @@
         "m_ubInterpolationFrame": "number",
         "m_vecExplodeEffectOrigin": "[number, number, number]",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vecVelocity.m_vecX": "number",
         "m_vecVelocity.m_vecY": "number",
         "m_vecVelocity.m_vecZ": "number",
@@ -12676,7 +12680,7 @@
         "m_nSubclassID": "number",
         "m_Radius": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CSprite": {
@@ -12762,7 +12766,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CSpriteOriented": {
@@ -12848,7 +12852,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CTeam": {
@@ -12940,7 +12944,7 @@
         "m_ubInterpolationFrame": "number",
         "m_vAnimationBoundsMax": "[number, number, number]",
         "m_vAnimationBoundsMin": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CTonemapController2": {
@@ -13048,7 +13052,7 @@
         "m_nSubclassID": "number",
         "m_spawnflags": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CTriggerFan": {
@@ -13135,7 +13139,7 @@
         "m_spawnflags": "number",
         "m_ubInterpolationFrame": "number",
         "m_vDirection": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_vFanOriginOffset": "[number, number, number]"
       }
     },
@@ -13226,7 +13230,7 @@
         "m_vecLinearForceDirection": "[number, number, number]",
         "m_vecLinearForcePointAt": "[number, number, number]",
         "m_vecLinearForcePointAtWorld": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CTriggerVolume": {
@@ -13300,7 +13304,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CVoteController": {
@@ -13415,7 +13419,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     },
     "CWeaponAug": {
@@ -13564,7 +13568,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -13715,7 +13719,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -13866,7 +13870,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -14018,7 +14022,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -14169,7 +14173,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -14320,7 +14324,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -14471,7 +14475,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -14622,7 +14626,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -14773,7 +14777,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -14924,7 +14928,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -15075,7 +15079,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -15226,7 +15230,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -15377,7 +15381,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -15528,7 +15532,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -15679,7 +15683,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -15830,7 +15834,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -15981,7 +15985,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -16132,7 +16136,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -16283,7 +16287,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -16434,7 +16438,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -16582,7 +16586,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint"
       }
     },
@@ -16732,7 +16736,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -16883,7 +16887,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -17034,7 +17038,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -17182,7 +17186,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint"
       }
     },
@@ -17332,7 +17336,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -17483,7 +17487,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -17634,7 +17638,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -17786,7 +17790,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -17937,7 +17941,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -18088,7 +18092,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -18239,7 +18243,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint",
         "m_zoomLevel": "number"
       }
@@ -18387,7 +18391,7 @@
         "m_RagdollPose.m_RelativeTransforms": "unknown[]",
         "m_ubInterpolationFrame": "number",
         "m_vecForce": "[number, number, number]",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>",
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>",
         "m_weaponMode": "bigint"
       }
     },
@@ -18462,7 +18466,7 @@
         "m_nRenderMode": "bigint",
         "m_nSubclassID": "number",
         "m_ubInterpolationFrame": "number",
-        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number] }>"
+        "m_vecRenderAttributes": "ReadonlyArray<{ readonly \"m_ID\"?: number; readonly \"m_Values\"?: [number, number, number, number] }>"
       }
     }
   },

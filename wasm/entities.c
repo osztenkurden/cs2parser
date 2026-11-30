@@ -312,7 +312,7 @@ static double coord(void) {
 }
 static double normal(void) {
     u32 neg = bits(1);
-    double value = bits(11) * (1.0 / 2048 - 1);
+    double value = bits(11) * (1.0 / 2047);
     return neg ? -value : value;
 }
 static void value(Node *node, Update *out) {
@@ -415,7 +415,7 @@ static void value(Node *node, Update *out) {
         out->x = coord();
         return;
     case 13:
-        out->x = varint() * (1.0 / 30);
+        out->x = varint() * (1.0 / 64);
         return;
     case 14:
         out->kind = 3;
@@ -424,9 +424,9 @@ static void value(Node *node, Update *out) {
         return;
     case 15:
         out->kind = 2;
-        out->x = bits(32);
-        out->y = bits(32);
-        out->z = bits(32);
+        out->x = bits(32) * (360.0 / 4294967296.0);
+        out->y = bits(32) * (360.0 / 4294967296.0);
+        out->z = bits(32) * (360.0 / 4294967296.0);
         return;
     case 16:
         out->kind = 2;
@@ -461,9 +461,6 @@ static void value(Node *node, Update *out) {
             out->z = bits(20) * (360.0 / 1048576) - 180;
         return;
     }
-    case 21:
-        out->x = bits(7);
-        return;
     case 22: {
         u32 n = varint();
         if (n > 1048576 - blob_used || n > (size * 8 - position) / 8) {
@@ -489,6 +486,38 @@ static void value(Node *node, Update *out) {
         out->lo = bits(8);
         out->hi = 0;
         return;
+    /* fixed16 / fixed32: as fixed8, with 16 and 32 bits. */
+    case 26:
+        out->x = (short)bits(16);
+        return;
+    case 27:
+        out->x = bits(16);
+        return;
+    case 28:
+        out->kind = 3;
+        out->lo = bits(16);
+        out->hi = 0;
+        return;
+    case 29:
+        out->x = (i32)bits(32);
+        return;
+    case 30:
+        out->x = bits(32);
+        return;
+    case 31:
+        out->kind = 3;
+        out->lo = bits(32);
+        out->hi = 0;
+        return;
+    /* QAngle with node->bits (1-31) per component: bits * 360 / 2^bits degrees. */
+    case 32: {
+        out->kind = 2;
+        double scale = 360.0 / (double)(1u << node->bits);
+        out->x = bits(node->bits) * scale;
+        out->y = bits(node->bits) * scale;
+        out->z = bits(node->bits) * scale;
+        return;
+    }
     default:
         bad = 4;
         return;

@@ -97,6 +97,26 @@ try {
 		assert.equal(parser.hasEnded, true);
 		await assert.rejects(parser.parseDemo(demo), /already been parsed/);
 	}
+	if (typeof Worker === 'function') {
+		// node --experimental-web-worker: the published pipeline worker sits next to the entry chunk
+		// (the default location) and is exported for bundlers.
+		const url = import.meta.resolve('cs2parser/entity-worker');
+		assert.equal(url, new URL('./entityWorker.mjs', import.meta.resolve('cs2parser')).href);
+		const worker = new Worker(url, { type: 'module' });
+		const reply = new Promise((resolve, reject) => {
+			worker.onmessage = event => resolve(event.data);
+			worker.onerror = event => reject(new Error(`entity worker failed to load: ${event.message}`));
+		});
+		worker.postMessage({ ops: [], bytes: new Uint8Array(1) });
+		const { records, packets } = await reply;
+		worker.terminate();
+		assert.deepEqual([records.count, records.jobEnds, packets.byteLength], [0, [], 1]);
+	} else {
+		await assert.rejects(
+			new DemoReader().parseDemo(demo, { entities: EntityMode.ALL, pipeline: true }),
+			/--experimental-web-worker/
+		);
+	}
 	const output = new Uint8Array(9);
 	assert.equal(new SnappyDecoder().uncompress(header, output), output);
 	assert.deepEqual(output, Uint8Array.of(42, 7, ...Buffer.from('de_nuke')));

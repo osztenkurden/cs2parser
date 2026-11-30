@@ -438,8 +438,9 @@ export class BitBuffer {
 		return [this.readFloat32LE(), this.readFloat32LE(), this.readFloat32LE()];
 	}
 
+	/** An n-bit fixed-point angle in degrees: `bits * 360 / 2^n`. */
 	readAngle(n: number) {
-		return this.decode_noscale() / (1 << n);
+		return (this.ReadUBits(n) * 360) / 2 ** n;
 	}
 
 	decodeQanglePitchYaw() {
@@ -495,7 +496,8 @@ export class BitBuffer {
 		const isNegative = this.readBoolean();
 		const length = this.ReadUBits(11);
 
-		const result = length * (1 / 2048 - 1);
+		// 11-bit fraction of the unit length: 2047 is exactly 1.
+		const result = length * (1 / 2047);
 		if (isNegative) return -result;
 		return result;
 	}

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'url';
 
 // Import parsing internals
 import { DemoReader } from '../src/parser/index.js';
-import type { Decoder } from '../src/parser/entities/constructorFields.js';
+import { DecoderTypes, type Decoder } from '../src/parser/entities/constructorFields.js';
 import { EntityMode } from '../src/index.js';
 import type { CDemoFileHeader } from '../src/ts-proto/demo.js';
 
@@ -44,17 +44,30 @@ const DECODER_ID_TO_TS: Record<number, string> = {
 	18: 'number', // D_BASE
 	19: 'number', // D_AMMO
 	20: '[number, number, number]', // D_QANGLE_PRES
-	21: 'number', // D_GAME_MODE_RULES
+	21: 'number', // D_POLYMORPHIC_POINTER — selects a variant; the pointer itself is not stored
 	22: 'Uint8Array', // D_BINARY_BLOCK
 	23: 'unknown', // D_CTRANSFORM — throws at decode; value never populated
 	24: 'number', // D_FIXED8_SIGNED
 	25: 'number', // D_FIXED8_UNSIGNED
-	26: 'bigint' // D_FIXED8_UNSIGNED64
+	26: 'bigint', // D_FIXED8_UNSIGNED64
+	27: 'number', // D_FIXED16_SIGNED
+	28: 'number', // D_FIXED16_UNSIGNED
+	29: 'bigint', // D_FIXED16_UNSIGNED64
+	30: 'number', // D_FIXED32_SIGNED
+	31: 'number', // D_FIXED32_UNSIGNED
+	32: 'bigint' // D_FIXED32_UNSIGNED64
 };
 
 function decoderToTsType(decoder: Decoder): string {
-	if (typeof decoder === 'object') return 'number'; // QuantalizedFloatDecoder
-	return DECODER_ID_TO_TS[decoder] ?? 'unknown';
+	if (typeof decoder !== 'object') return DECODER_ID_TO_TS[decoder] ?? 'unknown';
+	switch (decoder.type) {
+		case DecoderTypes.QAngleBits:
+			return '[number, number, number]';
+		case DecoderTypes.Vector:
+			return `[${new Array(decoder.size).fill(decoderToTsType(decoder.component)).join(', ')}]`;
+		default:
+			return 'number'; // quantized float
+	}
 }
 
 type SnapshotData = {

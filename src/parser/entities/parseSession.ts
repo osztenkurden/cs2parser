@@ -1,6 +1,6 @@
 import { BitBuffer } from '../ubitreader.js';
 import { decoders, type DecoderKeys, type Decoders } from '../descriptors/decoders.js';
-import { CDemoSendTables, EDemoCommands, type CDemoPacket } from '../../ts-proto/demo.js';
+import { CDemoSendTables, EDemoCommands, type CDemoClassInfo, type CDemoPacket } from '../../ts-proto/demo.js';
 import {
 	CMsgSource1LegacyGameEvent,
 	CMsgSource1LegacyGameEventList,
@@ -35,7 +35,8 @@ import {
 } from './types.js';
 import { parseClassInfo, type ClassInfo } from './classInfo.js';
 import { UnusableCheckpointError, type DecoderCheckpoint } from '../replayState.js';
-import { EntityParser } from './entityParser.js';
+import { EntityParser, type RecordTarget } from './entityParser.js';
+import { ENTITY_JOB, EntityPipeline, type PipelineOption } from './entityPipeline.js';
 import type { BaseDemoReader as DemoReader } from '../base.js';
 import { BinaryReaderEditable } from '../../binary-encoding/index.js';
 import { EncryptedMessageDecoder } from '../../encryption/encryptedMessage.js';
@@ -57,6 +58,13 @@ export type ParseSessionOptions = ParseSettings & {
 	decryptionKey?: Uint8Array;
 	/** Which entity classes keep their properties under `EntityMode.ALL`. Defaults to `'gameplay'`. See {@link EntityClassFilter}. */
 	entityClasses?: EntityClassFilter;
+	/**
+	 * Opt in to decoding entity data on a Web Worker while the main thread reads ahead. Needs the
+	 * global `Worker` (Node: `--experimental-web-worker`). Not available with pause or seeking, and
+	 * listeners added during the parse take effect up to one worker batch later. `workerUrl`
+	 * overrides where the worker module is loaded from (e.g. when a bundler relocates it).
+	 */
+	pipeline?: PipelineOption;
 };
 
 /**
@@ -97,6 +105,15 @@ export class ParseSession {
 	private entityParser: EntityParser | null = null;
 	private classInfo: ClassInfo | null = null;
 	private restoringFullPacket = false;
+	/** Set when the pipeline option applies to this session; the pipeline starts at class info. */
+	private pipelineOption: PipelineOption = false;
+	private pipeline: EntityPipeline | null = null;
+	private pipelineTarget: RecordTarget | null = null;
+	/** Instance baselines changed since the pipeline last received them. */
+	private baselinesDirty = false;
+	private readonly pipelinePackets: Uint8Array[] = [];
+	/** True while the messages of a DEM_FullPacket's embedded packet are being parsed. */
+	private inFullPacket = false;
 	private fullPacketIndependent = false;
 	private fullPacketEntitySeen = false;
 	private sendTables: CDemoSendTables | null = null;
@@ -201,6 +218,7 @@ export class ParseSession {
 		if (settings?.decryptionKey !== undefined) {
 			this.decryptionKey = Uint8Array.from(settings.decryptionKey);
 		}
+		if (!restored && entityMode !== EntityMode.NONE && settings?.pipeline) this.pipelineOption = settings.pipeline;
 	}
 
 	private configureClassFilter(classInfo: ClassInfo) {
@@ -239,6 +257,17 @@ export class ParseSession {
 		if (key !== undefined && (!(key instanceof Uint8Array) || key.length !== 16)) {
 			throw new TypeError('decryptionKey must contain exactly 16 bytes');
 		}
+		const pipeline = settings?.pipeline;
+		if (pipeline !== undefined && pipeline !== false) {
+			if (pipeline !== true && (typeof pipeline !== 'object' || pipeline === null)) {
+				throw new TypeError('pipeline must be a boolean or { workerUrl }');
+			}
+			if (typeof Worker !== 'function') {
+				throw new TypeError(
+					'The pipeline option needs the Web Worker API (Node.js: run with --experimental-web-worker)'
+				);
+			}
+		}
 	}
 
 	/**
@@ -256,6 +285,8 @@ export class ParseSession {
 		session._frameOffset = 0;
 		session._frameLimit = 0;
 		session._broadcastMode = true;
+		// Broadcast fragments are pushed synchronously; there is no read-ahead to overlap with.
+		session.pipelineOption = false;
 		return session;
 	}
 
@@ -322,6 +353,7 @@ export class ParseSession {
 						this.enqueueEvent('progress', this.getProgress());
 					}
 					if (!this.readFrame(readNextChunk !== undefined)) break;
+					if (this.pipeline && this.pipelineStep()) await this.pipelineWait();
 
 					const now = Date.now();
 					if (now - lastYieldTime >= 16) {
@@ -362,10 +394,12 @@ export class ParseSession {
 					break;
 				}
 			}
+			this.flush();
+			if (this.pipeline && !this.parser.hasEnded) await this.pipeline.drain();
 		} finally {
 			this.parser.off('cancel', onCancel);
+			this.closePipeline();
 		}
-		this.flush();
 	}
 
 	/** Internal seekable driver supplies complete commands and owns tick boundaries. */
@@ -535,9 +569,66 @@ export class ParseSession {
 		this._frameLimit = 0;
 	}
 
-	/** Flush remaining events to the consumer. */
+	/** Flush remaining events to the consumer (through the pipeline when it runs). */
 	flush(): void {
-		if (this.eventQueue.length > 0) this.emitMainQueue(this.eventQueue);
+		if (this.eventQueue.length === 0) return;
+		if (this.pipeline) this.pipeline.segment(this.eventQueue);
+		else this.emitMainQueue(this.eventQueue);
+	}
+
+	private startPipeline(sendTables: Uint8Array, classInfo: CDemoClassInfo, parsed: ClassInfo) {
+		const target: RecordTarget = {
+			entities: this.parser.entities,
+			propInfoById: parsed.propInfoById,
+			classes: parsed.classes,
+			onLifecycleUpdate: id => this.parser._equipment.changed(id)
+		};
+		if (this.pipelineTarget) Object.assign(this.pipelineTarget, target);
+		else this.pipelineTarget = target;
+		this.pipeline ??= new EntityPipeline(
+			this.pipelineOption,
+			this.emitMainQueue as unknown as (queue: [string, unknown][]) => void,
+			this.pipelineTarget
+		);
+		const parser = this.entityParser!;
+		const storedClasses = parsed.classes.flatMap(cls => (cls && parser.storesClass(cls.name) ? [cls.name] : []));
+		this.pipeline.setClassInfo(
+			sendTables,
+			classInfo,
+			this.entityMode === EntityMode.ONLY_GAME_RULES,
+			storedClasses
+		);
+		this.baselinesDirty = true;
+	}
+
+	/** Pipeline: deliver ready events without waiting; true when the worker is too far behind. */
+	pipelineStep(): boolean {
+		const pipeline = this.pipeline;
+		if (!pipeline) return false;
+		pipeline.pump();
+		return pipeline.busy;
+	}
+
+	/** Pipeline: deliver ready events, and wait while the worker is too far behind. */
+	async pipelineWait(): Promise<void> {
+		const pipeline = this.pipeline;
+		if (!pipeline) return;
+		pipeline.pump();
+		if (pipeline.busy) await pipeline.wait();
+	}
+
+	/** Pipeline: deliver everything parsed so far. */
+	async pipelineDrain(): Promise<void> {
+		await this.pipeline?.drain();
+	}
+
+	/** Pipeline: stop the worker (end, cancel or failure). */
+	closePipeline(): void {
+		this.pipeline?.close();
+	}
+
+	get pipelined(): boolean {
+		return this.pipelineOption !== false;
 	}
 
 	// === Buffer management ===
@@ -764,6 +855,7 @@ export class ParseSession {
 				const data = this.baseParse(decoder.decode, size, isCompressed);
 				if (!data || !this.sendTables) break;
 
+				const sendTablesData = this.sendTables.data;
 				const classInfo = parseClassInfo(this.sendTables, data);
 				this.classInfo = classInfo;
 				this.sendTables = null;
@@ -778,6 +870,7 @@ export class ParseSession {
 					this.entityParser.onLifecycleUpdate = id => this.parser._equipment.changed(id);
 					this.entityParser.directPropInfoById = classInfo.propInfoById;
 				}
+				if (this.pipelineOption && sendTablesData) this.startPipeline(sendTablesData, data, classInfo);
 				break;
 			}
 			case EDemoCommands.DEM_FileHeader:
@@ -797,6 +890,7 @@ export class ParseSession {
 				if (fullPacket.string_table) {
 					for (const snapshot of fullPacket.string_table.tables) {
 						const result = applyStringTableSnapshot(snapshot, this.baselines);
+						this.baselinesDirty = true;
 						// Mid-stream broadcast joiners receive their initial userinfo via
 						// FullPacket snapshots rather than incremental updatestringtable
 						// packets. Re-emit those entries as a synthetic updatestringtable
@@ -817,7 +911,14 @@ export class ParseSession {
 						}
 					}
 				}
-				if (fullPacket.packet?.data) this.parsePacket(fullPacket.packet);
+				if (fullPacket.packet?.data) {
+					this.inFullPacket = true;
+					try {
+						this.parsePacket(fullPacket.packet);
+					} finally {
+						this.inFullPacket = false;
+					}
+				}
 				if (subscribed) this.enqueueEvent('DEM_FullPacket', fullPacket);
 
 				break;
@@ -835,7 +936,7 @@ export class ParseSession {
 				break;
 			}
 		}
-		if (this.eventQueue.length > 0) this.emitMainQueue(this.eventQueue);
+		this.flush();
 	}
 
 	/**
@@ -961,6 +1062,20 @@ export class ParseSession {
 	private emitDerived(id: number, decoded: unknown): void {
 		if (id === SVC_Messages.svc_UserCmds) {
 			if ((this.parser?.listenerCount('usercommand') ?? 0) === 0) return;
+			if (this.inFullPacket) {
+				// FullPackets repeat every player's latest command, which was already emitted. Only
+				// seed a slot that has no baseline yet (a mid-stream start or a broken delta chain).
+				for (const command of (decoded as CSVCMsg_UserCommands).commands) {
+					const playerSlot = command.player_slot ?? -1;
+					if (playerSlot < 0 || this._userCmdBaselines[playerSlot] || command.data === undefined) continue;
+					try {
+						this._userCmdBaselines[playerSlot] = CSGOUserCmdPB.decode(command.data);
+					} catch {
+						this._userCmdRejected++;
+					}
+				}
+				return;
+			}
 			for (const command of (decoded as CSVCMsg_UserCommands).commands) {
 				const playerSlot = command.player_slot ?? -1;
 				const deltaData = command.data === undefined ? (command.delta_data ?? null) : null;
@@ -1069,8 +1184,12 @@ export class ParseSession {
 						const msgContent = this.entityBuffer.subarray(entityOffset, entityOffset + size);
 						entityOffset += size;
 						reader.readBytes(msgContent);
-						this.binaryR2.setTo(msgContent);
-						packetEntitiesQueue.push(CSVCMsg_PacketEntities.decode(this.binaryR2));
+						// The pipeline worker decodes the message itself.
+						if (this.pipeline) this.pipelinePackets.push(msgContent);
+						else {
+							this.binaryR2.setTo(msgContent);
+							packetEntitiesQueue.push(CSVCMsg_PacketEntities.decode(this.binaryR2));
+						}
 						break;
 					}
 					case SVC_Messages.svc_ServerInfo: {
@@ -1103,6 +1222,7 @@ export class ParseSession {
 							this.baselines,
 							this.parser._snappy
 						);
+						this.baselinesDirty = true;
 						this._stringTables.push(tableCreatedData?.table ?? null);
 						this.enqueueEvent('createstringtable', tableCreatedData || null);
 						break;
@@ -1118,6 +1238,7 @@ export class ParseSession {
 								this.baselines,
 								this.parser._snappy
 							);
+							this.baselinesDirty = true;
 							if (tableCData) {
 								// Deliberately does not touch `_stringTables`. That array is indexed
 								// by table_id — i.e. creation order — so only svc_CreateStringTable
@@ -1137,6 +1258,7 @@ export class ParseSession {
 						// wrong table.
 						this._stringTables.length = 0;
 						this.baselines.length = 0;
+						this.baselinesDirty = true;
 						this.enqueueEvent('clearallstringtables');
 						break;
 					default:
@@ -1146,6 +1268,17 @@ export class ParseSession {
 				}
 			}
 
+			if (this.pipelinePackets.length > 0) {
+				// Same point as a sequential parse applies them: after the packet's string tables.
+				const pipeline = this.pipeline!;
+				if (this.baselinesDirty) {
+					pipeline.setBaselines(this.baselines);
+					this.baselinesDirty = false;
+				}
+				for (const message of this.pipelinePackets)
+					this.enqueueEvent(ENTITY_JOB as 'debug', pipeline.addPacket(message) as never);
+				this.pipelinePackets.length = 0;
+			}
 			for (const queueElement of packetEntitiesQueue) {
 				const independent = this.entityParser?.parseEntityPacket(
 					queueElement,
@@ -1163,6 +1296,7 @@ export class ParseSession {
 		} finally {
 			packetEntitiesQueue.length = 0;
 			gameEventQueue.length = 0;
+			this.pipelinePackets.length = 0;
 		}
 	}
 }

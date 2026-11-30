@@ -1,5 +1,5 @@
 import { entityWasmBase64 } from './entityWasmBytes.js';
-import { Decoders } from './constructorFields.js';
+import { Decoders, DecoderTypes } from './constructorFields.js';
 import type { FieldPlan } from './entityParser.js';
 import { fillHuffmanTables } from './fieldPaths.js';
 import type { CSVCMsg_PacketEntities } from '../../ts-proto/netmessages.js';
@@ -33,12 +33,21 @@ const kinds = new Map<number, number>([
 	[Decoders.BaseDecoder, 18],
 	[Decoders.AmmoDecoder, 19],
 	[Decoders.QanglePresDecoder, 20],
-	[Decoders.GameModeRulesDecoder, 21],
+	// Polymorphic pointers (21) stay in JS: the active type is per entity and selects the layout
+	// of later field paths, so packets that touch one take the JS path.
 	[Decoders.BinaryBlockDecoder, 22],
 	[Decoders.Fixed8SignedDecoder, 23],
 	[Decoders.Fixed8UnsignedDecoder, 24],
-	[Decoders.Fixed8Unsigned64Decoder, 25]
+	[Decoders.Fixed8Unsigned64Decoder, 25],
+	[Decoders.Fixed16SignedDecoder, 26],
+	[Decoders.Fixed16UnsignedDecoder, 27],
+	[Decoders.Fixed16Unsigned64Decoder, 28],
+	[Decoders.Fixed32SignedDecoder, 29],
+	[Decoders.Fixed32UnsignedDecoder, 30],
+	[Decoders.Fixed32Unsigned64Decoder, 31]
 ]);
+/** C kind of a QAngle with 1-31 bits per component; the bit count travels in the node's `bits`. */
+const QANGLE_BITS_KIND = 32;
 
 /** Internal acceleration only; the JS parser remains the fallback/error oracle. */
 export class EntityWasm {
@@ -53,7 +62,7 @@ export class EntityWasm {
 	private readonly roots: Uint32Array;
 	private readonly entities: Int32Array;
 	private readonly input: Uint8Array;
-	private readonly bytes: Uint8Array;
+	readonly bytes: Uint8Array;
 	private readonly resultView: DataView;
 	private readonly position: Uint32Array;
 	private readonly known = new WeakMap<FieldPlan, number>();
@@ -92,16 +101,23 @@ export class EntityWasm {
 		const i = id * 14,
 			d = id * 7,
 			decoder = info.decoder;
-		this.nodeInts[i] = typeof decoder === 'object' ? 0 : (kinds.get(decoder) ?? -1);
 		this.nodeInts[i + 1] = info.indexDepth;
 		this.nodeInts[i + 5] = info.meta ? 1 : 0;
-		if (typeof decoder === 'object') {
+		if (typeof decoder !== 'object') this.nodeInts[i] = kinds.get(decoder) ?? -1;
+		else if (decoder.type === DecoderTypes.QuantizedFloat) {
 			const q = decoder.decoder;
+			this.nodeInts[i] = 0;
 			this.nodeInts[i + 6] = q.flags;
 			this.nodeInts[i + 7] = q.bit_count;
 			this.nodeFloats[d + 4] = q.low;
 			this.nodeFloats[d + 5] = q.high;
 			this.nodeFloats[d + 6] = q.dec_mul;
+		} else if (decoder.type === DecoderTypes.QAngleBits) {
+			this.nodeInts[i] = QANGLE_BITS_KIND;
+			this.nodeInts[i + 7] = decoder.bits;
+		} else {
+			// Vectors other than the three-float/three-coord shapes have no WASM kind.
+			this.nodeInts[i] = -1;
 		}
 		if (info.children) {
 			const start = this.edgeCount;

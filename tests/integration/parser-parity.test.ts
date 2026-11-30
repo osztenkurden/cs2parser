@@ -220,6 +220,12 @@ describe.skipIf(!existsSync(demoPath))('real demo deep parser parity', () => {
 			correction.entitiesSha256;
 	}
 	expectedRelease.ALL.final.entities.sha256 = golden.qangle3FloatCorrection.final.entitiesSha256;
+	// Simulation/anim times decode as 64 Hz ticks instead of 1/30; audited as the only entity difference.
+	for (const correction of golden.simulationTimeScaleCorrection.snapshots) {
+		expectedRelease.ALL.checkpoints.find(state => state.tick === correction.tick)!.entities.sha256 =
+			correction.entitiesSha256;
+	}
+	expectedRelease.ALL.final.entities.sha256 = golden.simulationTimeScaleCorrection.final.entitiesSha256;
 	// CMsgPlayerInfo gained clan_member/clan_officer (regenerated protos); audited as the only player difference.
 	for (const mode of golden.playerInfoClanFieldsCorrection.modes as ParityMode[]) {
 		for (const correction of golden.playerInfoClanFieldsCorrection.snapshots) {

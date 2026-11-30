@@ -83,7 +83,16 @@ export class PlayerPawn extends EntityHelper<'CCSPlayerPawn'> {
 		return this.prop('CCSPlayerPawn.m_fFlags') ?? 0;
 	}
 
+	/**
+	 * The controller currently driving this pawn (`m_hController`). While a human controls a bot,
+	 * that is the human, although the bot's controller still points its `m_hPlayerPawn` here.
+	 */
 	get controller(): Player | undefined {
+		const handle = this.prop('CCSPlayerPawn.m_hController');
+		if (handle !== undefined && (handle & 0x3fff) !== 0x3fff) {
+			const player = this._parser.getPlayer(handle & 0x3fff);
+			if (player) return player;
+		}
 		return this._parser.playerControllers.find(player => player.pawnEntityId === this.entityId);
 	}
 

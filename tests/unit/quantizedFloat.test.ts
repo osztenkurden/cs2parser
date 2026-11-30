@@ -126,7 +126,7 @@ describe('schema-owned quantized decoders', () => {
 	test('schemas and retained public decoder references remain independent across repeated construction', () => {
 		const first = schema(1);
 		const decoder = first.propIdToDecoder[1000]!;
-		if (typeof decoder !== 'object') throw new Error('Expected a quantized decoder');
+		if (typeof decoder !== 'object' || decoder.type !== 0) throw new Error('Expected a quantized decoder');
 		expect(decoder.type).toBe(0);
 		expect(decoder.decoder).toEqual(getQuantalizedFloat(8, 0, 0, 1));
 		const field = first.classes[0]!.serializer.fields[0] as Field<typeof FieldTypeEnum.Value>;
@@ -135,7 +135,7 @@ describe('schema-owned quantized decoders', () => {
 
 		for (let high = 2; high <= 33; high++) {
 			const next = schema(high).propIdToDecoder[1000]!;
-			if (typeof next !== 'object') throw new Error('Expected a quantized decoder');
+			if (typeof next !== 'object' || next.type !== 0) throw new Error('Expected a quantized decoder');
 			expect(next).not.toBe(decoder);
 			expect(next.decoder).not.toBe(decoder.decoder);
 			expect(constructorFieldHelper.decode(new BitBuffer(Uint8Array.of(255)), next)).toBe(high);
@@ -162,5 +162,34 @@ describe('decodeQfloat', () => {
 		const reader = new BitBuffer(Uint8Array.of(bits));
 		expect(decodeQfloat(reader, qf)).toBe(value);
 		expect(reader.RemainingBits).toBe(8 - consumed);
+	});
+});
+
+describe('flag pruning matches the engine (float32, round to nearest)', () => {
+	// CBeam.m_fWidth / m_fEndWidth: 10 bits, [0, 102.3], ROUNDUP. 102.3 quantizes to 1022.99994,
+	// which the engine rounds to 1023, so ROUNDUP is dropped. Truncating kept it, and every
+	// update then read a phantom flag bit (demoinfocs #672/#676).
+	test('CBeam.m_fWidth drops ROUNDUP', () => {
+		expect(getQuantalizedFloat(10, 2, 0, 102.30000305175781).flags).toBe(0);
+	});
+
+	test('a value read after the dropped flag uses all 10 bits', () => {
+		const qf = getQuantalizedFloat(10, 2, 0, 102.30000305175781);
+		// 1023 in the low 10 bits, no leading flag bit.
+		expect(decodeQfloat(new BitBuffer(Uint8Array.of(0xff, 0x03)), qf)).toBeCloseTo(102.3, 3);
+	});
+
+	test.each([
+		[8, 4, -1, 1, 4],
+		[10, 1, 0, 102.30000305175781, 0],
+		[12, 2, 0, 1000, 0]
+	])('bits=%d flags=%d [%d, %d] keeps flags %d', (bits, flags, low, high, expected) => {
+		expect(getQuantalizedFloat(bits, flags, low, high).flags).toBe(expected);
+	});
+
+	test('31-bit fields do not overflow the step count', () => {
+		const qf = getQuantalizedFloat(31, 0, 0, 1);
+		expect(qf.dec_mul).toBeGreaterThan(0);
+		expect(qf.high_low_mul).toBeGreaterThan(0);
 	});
 });

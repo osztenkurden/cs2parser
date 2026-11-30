@@ -100,6 +100,10 @@ baseline. Removing the `usercommand` listener while parsing also invalidates the
 baseline, so reattaching it may require waiting for the next full command. The
 parser reports reconstruction failures on `debug` when the demo completes.
 
+FullPackets repeat every player's latest command. Those copies do not fire
+`usercommand` again; they only seed a player whose chain has no baseline yet. A raw
+`svc_UserCmds` listener still receives them as sent.
+
 ### Discovering messages
 
 `anymessage` fires for every non-core message with its undecoded body, including

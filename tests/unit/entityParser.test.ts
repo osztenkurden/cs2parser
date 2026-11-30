@@ -599,3 +599,126 @@ describe('demo-derived plans', () => {
 		expect(first.parser.directEntities![7]!.properties).toEqual({ 'CWeaponTest.label': 'A' });
 	});
 });
+
+describe('polymorphic pointers', () => {
+	// CCSGameRules.m_pGameModeRules: own serializer (no fields), Noop (no fields), Deathmatch.
+	const gameModeRules = () => {
+		const base = { name: 'CCSGameModeRules', fields: [] };
+		const noop = { name: 'CCSGameModeRules_Noop', fields: [] };
+		const deathmatch = {
+			name: 'CCSGameModeRules_Deathmatch',
+			fields: [
+				valueField('m_flDMBonusTimeLength', Decoders.NoscaleDecoder),
+				valueField('m_sDMBonusWeapon', Decoders.StringDecoder)
+			]
+		};
+		return new Field(FieldTypeEnum.Pointer, {
+			serializer: base,
+			decoder: Decoders.PolymorphicPointerDecoder,
+			variants: [base, noop, deathmatch]
+		});
+	};
+	const float = (value: number) => {
+		const view = new DataView(new ArrayBuffer(4));
+		view.setFloat32(0, value, true);
+		return view.getUint32(0, true);
+	};
+	const select = (index: number): [number, number][] => [
+		[1, 1],
+		[index, 6]
+	];
+
+	test.each([true, false])('the type selected earlier in an update decides later paths (direct=%s)', direct => {
+		const { parser, create, write, events, classInfo } = setup([gameModeRules()], direct, 'CCSGameRules');
+		create();
+		const deathmatchWeapon = 'CCSGameRules.CCSGameModeRules_Deathmatch.m_sDMBonusWeapon';
+		expect(classInfo.propNameById).toContain(deathmatchWeapon);
+
+		// Pointer -> Deathmatch, then its weapon string, in one update.
+		write(path(0), 0);
+		write(path(0, 1), 1);
+		parser.decodeEntityUpdate(new BitBuffer(bits(...select(2), [0x61, 8], [0, 8])), 7, 2);
+		// A later update addresses the Deathmatch layout without re-selecting it.
+		write(path(0, 0), 0);
+		parser.decodeEntityUpdate(new BitBuffer(bits([float(15), 32])), 7, 1);
+
+		if (direct) {
+			expect(parser.directEntities![7]!.properties).toEqual({
+				[deathmatchWeapon]: 'a',
+				'CCSGameRules.CCSGameModeRules_Deathmatch.m_flDMBonusTimeLength': 15
+			});
+		} else {
+			const updates = events.filter(([name]) => name === 'entityupdated').map(([, data]) => data);
+			expect(updates.map(u => classInfo.propNameById[(u as { propId: number }).propId])).toEqual([
+				deathmatchWeapon,
+				'CCSGameRules.CCSGameModeRules_Deathmatch.m_flDMBonusTimeLength'
+			]);
+		}
+	});
+
+	test('a type without the field rejects the path instead of misreading it', () => {
+		const { parser, create, write } = setup([gameModeRules()], true, 'CCSGameRules');
+		create();
+		write(path(0), 0);
+		parser.decodeEntityUpdate(new BitBuffer(bits(...select(1))), 7, 1);
+		write(path(0, 0), 0);
+		expect(() => parser.decodeEntityUpdate(new BitBuffer(bits([0, 32])), 7, 1)).toThrow();
+	});
+
+	test('a cleared pointer reads one bit and leaves no active type', () => {
+		const { parser, create, write } = setup([gameModeRules()], true, 'CCSGameRules');
+		create();
+		write(path(0), 0);
+		write(path(0), 1);
+		// Select Deathmatch, then clear it: 7 + 1 bits.
+		const reader = new BitBuffer(bits(...select(2), [0, 1], [0xff, 8]));
+		parser.decodeEntityUpdate(reader, 7, 2);
+		expect(reader.ReadUBits(8)).toBe(0xff);
+		write(path(0, 0), 0);
+		expect(() => parser.decodeEntityUpdate(new BitBuffer(bits([0, 32])), 7, 1)).toThrow('without an active type');
+	});
+
+	test('re-creating the entity forgets the active type', () => {
+		const { parser, create, write } = setup([gameModeRules()], true, 'CCSGameRules');
+		create();
+		write(path(0), 0);
+		parser.decodeEntityUpdate(new BitBuffer(bits(...select(2))), 7, 1);
+		create();
+		write(path(0, 0), 0);
+		expect(() => parser.decodeEntityUpdate(new BitBuffer(bits([0, 32])), 7, 1)).toThrow('without an active type');
+	});
+});
+
+describe('snapshot refresh of a live entity', () => {
+	// FullPacket snapshots re-send every live entity as a create with its current serial.
+	const createWith = (parser: EntityParser, serial: number, baselines: Uint8Array[] = []) =>
+		parser.createEntity(new BitBuffer(bits([0, 1], [serial, 17], [0, 8])), 7, baselines);
+	const created = (events: [string, unknown][]) => events.filter(([name]) => name === 'entitycreated').length;
+
+	test('the same serial rebuilds state in place without a second entitycreated', () => {
+		const { parser, events } = setup([valueField('name', Decoders.StringDecoder)], true);
+		createWith(parser, 3, [bits([2, 3], [0x61, 8], [0, 8])]);
+		const entity = parser.directEntities![7]!;
+		entity.properties['CWeaponTest.stale'] = 1;
+		createWith(parser, 3, [bits([2, 3], [0x62, 8], [0, 8])]);
+		expect(created(events)).toBe(1);
+		// Same object, properties rebuilt from baseline + sent values (as a seek restores them).
+		expect(parser.directEntities![7]).toBe(entity);
+		expect(entity.properties).toEqual({ 'CWeaponTest.name': 'b' });
+	});
+
+	test('a new serial, or a create after a delete, is a new entity', () => {
+		const { parser, events } = setup([], true);
+		createWith(parser, 3);
+		createWith(parser, 4);
+		expect(created(events)).toBe(2);
+		// Delete (0b11), then the same serial again.
+		parser.parseEntityPacket(
+			{ entity_data: bits([7, 6], [3, 2]), updated_entries: 1, legacy_is_delta: true } as never,
+			[],
+			true
+		);
+		createWith(parser, 4);
+		expect(created(events)).toBe(3);
+	});
+});

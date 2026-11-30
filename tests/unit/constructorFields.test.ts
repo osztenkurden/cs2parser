@@ -3,9 +3,11 @@ import {
 	Field,
 	FieldTypeEnum,
 	Decoders,
+	DecoderTypes,
 	constructorFieldHelper,
 	findFieldType,
 	type ConstructorField,
+	type Decoder,
 	type PropInfo
 } from '../../src/parser/entities/constructorFields.js';
 import { BitBuffer } from '../../src/parser/ubitreader.js';
@@ -191,5 +193,174 @@ describe('findDecoder: fixed8 encoder', () => {
 		expect(constructorFieldHelper.findDecoder(field('uint8', ''))).toBe(Decoders.UnsignedDecoder);
 		expect(constructorFieldHelper.findDecoder(field('int8', ''))).toBe(Decoders.SignedDecoder);
 		expect(constructorFieldHelper.findDecoder(field('MoveType_t', ''))).toBe(Decoders.Unsigned64Decoder);
+	});
+});
+
+describe('findDecoder: fixed16 / fixed32 and non-integer types', () => {
+	const field = (varType: string, encoder: string, bitcount = 0) =>
+		({ varName: 'm_field', encoder, bitcount, fieldType: findFieldType(varType) }) as ConstructorField;
+
+	test.each([
+		['int16', 'fixed16', Decoders.Fixed16SignedDecoder],
+		['uint16', 'fixed16', Decoders.Fixed16UnsignedDecoder],
+		['int32', 'fixed32', Decoders.Fixed32SignedDecoder],
+		['uint32', 'fixed32', Decoders.Fixed32UnsignedDecoder],
+		['MoveType_t', 'fixed32', Decoders.Fixed32Unsigned64Decoder]
+	])('%s with %s resolves to its raw-bit decoder', (varType, encoder, decoder) => {
+		expect(constructorFieldHelper.findDecoder(field(varType, encoder))).toBe(decoder);
+	});
+
+	test('floats, bools and strings keep their own decoder under a fixedN encoder', () => {
+		expect(constructorFieldHelper.findDecoder(field('float32', 'fixed32', 32))).toBe(Decoders.NoscaleDecoder);
+		expect(constructorFieldHelper.findDecoder(field('bool', 'fixed8'))).toBe(Decoders.BooleanDecoder);
+		expect(constructorFieldHelper.findDecoder(field('CUtlString', 'fixed8'))).toBe(Decoders.StringDecoder);
+	});
+
+	test('sign-extends 16 and 32 bits', () => {
+		expect(
+			constructorFieldHelper.decode(new BitBuffer(Uint8Array.of(0xfe, 0xff)), Decoders.Fixed16SignedDecoder)
+		).toBe(-2);
+		expect(
+			constructorFieldHelper.decode(
+				new BitBuffer(Uint8Array.of(0xff, 0xff, 0xff, 0x80)),
+				Decoders.Fixed32SignedDecoder
+			)
+		).toBe(-0x7f000001);
+		expect(
+			constructorFieldHelper.decode(
+				new BitBuffer(Uint8Array.of(0xff, 0xff, 0xff, 0xff)),
+				Decoders.Fixed32UnsignedDecoder
+			)
+		).toBe(0xffffffff);
+	});
+});
+
+describe('findDecoder: container elements use the field encoding', () => {
+	// demoinfocs 3cce79a: elements decode as the generic type with the field's encoder, bit count
+	// and range. These resolved to the varint UnsignedDecoder and would desync on any data.
+	const field = (varType: string, encoder: string, bitcount: number, varName = 'm_field') =>
+		({
+			varName,
+			encoder,
+			bitcount,
+			encodeFlags: 0,
+			lowValue: -100,
+			highValue: 100,
+			fieldType: findFieldType(varType)
+		}) as ConstructorField;
+
+	test('CRagdollProp.m_ragPos: coord vectors', () => {
+		expect(
+			constructorFieldHelper.findDecoder(field('CNetworkUtlVectorBase< Vector >', 'coord', 0, 'm_ragPos'))
+		).toBe(Decoders.VectorFloatCoordDecoder);
+	});
+
+	test('CRagdollProp.m_ragAngles: 13-bit angles', () => {
+		expect(
+			constructorFieldHelper.findDecoder(field('CNetworkUtlVectorBase< QAngle >', 'qangle', 13, 'm_ragAngles'))
+		).toEqual({ type: DecoderTypes.QAngleBits, bits: 13 });
+	});
+
+	test('CPathParticleRope.m_PathNodes_*: noscale floats and vectors', () => {
+		expect(constructorFieldHelper.findDecoder(field('CNetworkUtlVectorBase< float32 >', '', 32))).toBe(
+			Decoders.NoscaleDecoder
+		);
+		expect(constructorFieldHelper.findDecoder(field('CNetworkUtlVectorBase< Vector >', '', 32))).toBe(
+			Decoders.VectorNoscaleDecoder
+		);
+	});
+
+	test('CShatterGlassShardPhysics vertices and render attributes: 2 and 4 components', () => {
+		expect(constructorFieldHelper.findDecoder(field('CNetworkUtlVectorBase< Vector2D >', '', 32))).toEqual({
+			type: DecoderTypes.Vector,
+			size: 2,
+			component: Decoders.NoscaleDecoder
+		});
+		expect(constructorFieldHelper.findDecoder(field('Vector4D', '', 32))).toEqual({
+			type: DecoderTypes.Vector,
+			size: 4,
+			component: Decoders.NoscaleDecoder
+		});
+	});
+
+	test('quantized vector components are not decoded as normals', () => {
+		const decoder = constructorFieldHelper.findDecoder(field('Vector', '', 10));
+		expect(typeof decoder === 'object' && decoder.type).toBe(DecoderTypes.Vector);
+	});
+
+	test('n-bit angles scale to degrees', () => {
+		// 13 bits: 4096 is half a turn, 8191 just under a full one.
+		const reader = new BitBuffer(Uint8Array.of(0x00, 0x00, 0x00, 0xfe, 0x7f, 0x00, 0x00, 0x00));
+		const [a, b, c] = constructorFieldHelper.decode(reader, {
+			type: DecoderTypes.QAngleBits,
+			bits: 13
+		}) as number[];
+		expect(a).toBe(0);
+		expect(b).toBe(180);
+		expect(c).toBeCloseTo(360 - 360 / 8192, 10);
+	});
+});
+
+describe('simulation time', () => {
+	test('m_flSimulationTime counts 64 Hz server ticks', () => {
+		const decoder = constructorFieldHelper.findDecoder({
+			varName: 'm_flSimulationTime',
+			encoder: '',
+			bitcount: 0,
+			fieldType: findFieldType('float32')
+		} as ConstructorField);
+		expect(decoder).toBe(Decoders.FloatSimulationTimeDecoder);
+		// varint 128 → two seconds
+		expect(constructorFieldHelper.decode(new BitBuffer(Uint8Array.of(0x80, 0x01)), decoder)).toBe(2);
+	});
+});
+
+describe('polymorphic pointers', () => {
+	const serializer = (name: string, fields: (Field | null)[] = []) => ({ name, fields });
+
+	test('createField builds the variant list (0 = own serializer) and the pointer decoder', () => {
+		const serializers = {
+			CCSGameModeRules: serializer('CCSGameModeRules'),
+			CCSGameModeRules_Noop: serializer('CCSGameModeRules_Noop'),
+			CCSGameModeRules_Deathmatch: serializer('CCSGameModeRules_Deathmatch')
+		};
+		const field = {
+			varName: 'm_pGameModeRules',
+			sendNode: '',
+			varType: 'CCSGameModeRules*',
+			serializer_name: 'CCSGameModeRules',
+			polymorphicTypes: ['CCSGameModeRules_Noop', 'CCSGameModeRules_Deathmatch'],
+			encoder: '',
+			encodeFlags: 0,
+			bitcount: 0,
+			lowValue: 0,
+			highValue: 0,
+			fieldType: findFieldType('CCSGameModeRules*'),
+			decoder: Decoders.BaseDecoder,
+			category: constructorFieldHelper.findCategory({
+				fieldType: findFieldType('CCSGameModeRules*'),
+				polymorphicTypes: ['x'],
+				serializer_name: 'CCSGameModeRules'
+			} as ConstructorField),
+			fieldEnumType: null
+		} as ConstructorField;
+		const created = constructorFieldHelper.createField(field, serializers);
+		expect(created.type).toBe(FieldTypeEnum.Pointer);
+		const value = created.value as { decoder: Decoder; variants: { name: string }[] };
+		expect(value.decoder).toBe(Decoders.PolymorphicPointerDecoder);
+		expect(value.variants.map(v => v.name)).toEqual([
+			'CCSGameModeRules',
+			'CCSGameModeRules_Noop',
+			'CCSGameModeRules_Deathmatch'
+		]);
+		const clone = created.clone().value as { serializer: unknown; variants: unknown[] };
+		expect(clone.serializer).toBe(clone.variants[0]);
+	});
+
+	test('the base update is a presence bit then a ubitvar index', () => {
+		const decode = (bytes: number[]) =>
+			constructorFieldHelper.decode(new BitBuffer(Uint8Array.from(bytes)), Decoders.PolymorphicPointerDecoder);
+		expect(decode([0b0])).toBe(-1);
+		expect(decode([0b101])).toBe(2);
 	});
 });

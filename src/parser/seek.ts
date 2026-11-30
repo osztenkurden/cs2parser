@@ -306,6 +306,7 @@ export class SeekSession {
 						this.offset = trailer.end;
 					}
 				}
+				if (this.session.pipelined) await this.session.pipelineDrain();
 				this.parser.emit('progress', this.offset);
 				return this.finish({ status: 'complete' });
 			}
@@ -320,6 +321,9 @@ export class SeekSession {
 					if (frame instanceof Promise) frame = await frame;
 				}
 				if (frame.command === 0) {
+					// Deliver everything before the stop, so the reader's tick and state are current.
+					if (this.session.pipelined) await this.session.pipelineDrain();
+					if (this.parser.hasEnded) return this.finish({ status: 'cancelled' });
 					if (frame.tick !== this.parser.currentTick) {
 						this.session.startTick(frame.tick);
 						this.session.endTick();
@@ -341,17 +345,23 @@ export class SeekSession {
 					if (frame instanceof Promise) frame = await frame;
 				} while (frame.tick === tick && frame.command !== 0);
 				this.session.endTick();
+				if (this.session.pipelined && this.session.pipelineStep()) await this.session.pipelineWait();
 				if (this.parser.hasEnded || signal.aborted) return this.finish({ status: 'cancelled' });
 				this.lastTick = Math.max(this.lastTick, tick);
 			} while (!shouldPause() && performance.now() - started < 16);
 		} catch (error) {
 			if (signal.aborted) return this.finish({ status: 'cancelled' });
-			if (error instanceof TruncatedDemo) return this.finish({ status: 'incomplete' });
+			if (error instanceof TruncatedDemo) {
+				if (this.session.pipelined && !this.parser.hasEnded) await this.session.pipelineDrain();
+				return this.finish({ status: 'incomplete' });
+			}
+			this.session.closePipeline();
 			this.parser._fail(error);
 			throw error;
 		}
 	}
 	private finish(result: ParseOutcome) {
+		this.session.closePipeline();
 		this.parser._end(result);
 	}
 	dispose() {

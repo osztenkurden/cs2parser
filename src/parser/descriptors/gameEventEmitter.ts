@@ -1,7 +1,9 @@
 import type {
 	CMsgSource1LegacyGameEvent_key_t,
+	CMsgSource1LegacyGameEventList,
 	CMsgSource1LegacyGameEventList_descriptor_t
 } from '../../ts-proto/gameevents.js';
+import { loadBundledEventDescriptors } from '../../broadcast/defaultEventDescriptors.js';
 import type { _GameEventsArguments, EventWithName, GameEventsArguments } from './eventTypes.js';
 import type { BaseDemoReader as DemoReader } from '../base.js';
 import { annotateGameEvent } from '../../helpers/eventAnnotation.js';
@@ -10,6 +12,22 @@ import type { WinRoundReason } from '../../helpers/gameRules.js';
 import { TypedEventEmitter } from './typedEmitter.js';
 
 const SYNTHETIC_EVENTS = new Set(['round_start', 'round_end']);
+
+/**
+ * Oldest demo patch the bundled event list fits. Event ids and keys last shifted at 14113 (14089
+ * moved bot_takeover and shifted 93-236, 14113 removed bullet_flight_resolution); later builds
+ * through 14197 send a byte-identical list.
+ */
+const BUNDLED_EVENT_LIST_MIN_PATCH = 14113;
+
+const indexDescriptors = (list: CMsgSource1LegacyGameEventList) =>
+	list.descriptors.reduce(
+		(acc, descriptor) => {
+			if (descriptor.eventid) acc[descriptor.eventid] = descriptor;
+			return acc;
+		},
+		{} as Record<number, CMsgSource1LegacyGameEventList_descriptor_t>
+	);
 
 /**
  * Events the equipment reconciler reads out of the queue. Under `EntityMode.ALL` they
@@ -41,6 +59,8 @@ export class GameEvents extends TypedEventEmitter<GameEventsArguments> {
 	private _entityMode: EntityMode = EntityMode.NONE;
 	private _lastRoundStartCount: number | undefined = undefined;
 	private _lastRoundEndCount: number | undefined = undefined;
+	/** A real event list arrived, or a missing one was already handled. */
+	private _descriptorsSettled = false;
 
 	/** @internal Owned event metadata, including events waiting for tickend. */
 	_captureReplayState() {
@@ -56,9 +76,31 @@ export class GameEvents extends TypedEventEmitter<GameEventsArguments> {
 	_restoreReplayState(state: ReturnType<GameEvents['_captureReplayState']>) {
 		const owned = structuredClone(state);
 		this._eventDescriptors = owned.descriptors;
+		this._descriptorsSettled = Object.keys(owned.descriptors).length > 0;
 		this.eventQueue = owned.queue;
 		this._lastRoundStartCount = owned.startCount;
 		this._lastRoundEndCount = owned.endCount;
+	}
+
+	/**
+	 * Some servers record game events before the event list (the sv_hibernate_when_empty bug), and
+	 * broadcasts may start after it was sent. Fall back to the bundled list when it fits this demo's
+	 * patch; a real list that arrives later still replaces it.
+	 */
+	private settleMissingDescriptors() {
+		this._descriptorsSettled = true;
+		// Restored (seek) or preloaded descriptors are real; only an empty table needs the fallback.
+		for (const _ in this._eventDescriptors) return;
+		const patch = this._demoReader?.header?.patch_version;
+		if (patch !== undefined && patch < BUNDLED_EVENT_LIST_MIN_PATCH) {
+			this._demoReader.emit(
+				'debug',
+				`Game events arrived before the event list; patch ${patch} predates the bundled list, so they are dropped until it arrives`
+			);
+			return;
+		}
+		this._eventDescriptors = indexDescriptors(loadBundledEventDescriptors());
+		this._demoReader?.emit('debug', 'Game events arrived before the event list; using the bundled event list');
 	}
 
 	set entityMode(value: EntityMode) {
@@ -69,17 +111,12 @@ export class GameEvents extends TypedEventEmitter<GameEventsArguments> {
 		this._demoReader = demoReader;
 
 		demoReader._onInternal('gameeventlist', data => {
-			const descriptors = data.descriptors.reduce(
-				(acc, descriptor) => {
-					if (descriptor.eventid) acc[descriptor.eventid] = descriptor;
-					return acc;
-				},
-				{} as Record<number, CMsgSource1LegacyGameEventList_descriptor_t>
-			);
-			this._eventDescriptors = descriptors;
+			this._eventDescriptors = indexDescriptors(data);
+			this._descriptorsSettled = true;
 		});
 
 		demoReader._onInternal('gameevent', gameEvent => {
+			if (!this._descriptorsSettled) this.settleMissingDescriptors();
 			const descriptor = this._eventDescriptors[gameEvent.eventid ?? -1];
 			if (!descriptor?.name) return;
 

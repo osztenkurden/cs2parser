@@ -146,7 +146,7 @@ The `Player` class wraps a `CCSPlayerController` entity. It links to the player'
 | -------------- | -------------------- | ----------------------------------- |
 | `pawnEntityId` | `number \| null`     | Decoded from `m_hPlayerPawn` handle |
 | `pawn`         | `PlayerPawn \| null` | Linked pawn entity                  |
-| `isAlive`      | `boolean`            | Controller (`m_bPawnIsAlive`)       |
+| `isAlive`      | `boolean`                   | Pawn life state; controller `m_bPawnIsAlive` (which lags a death by a few ticks) only without a pawn                                                             |
 | `inventory`    | `InventorySnapshot \| null` | Owned copy of this pawn's items and active weapon; `null` until resolved. Requires `EntityMode.ALL` — see [equipment lifecycles](events.md#equipment-lifecycles) |
 
 **Pawn shortcuts** (delegate to `pawn`, return a safe default if there's no pawn)
@@ -216,6 +216,6 @@ The `Player` class wraps a `CCSPlayerController` entity. It links to the player'
 | `isScoped` / `isWalking` / `isDefusing` | `boolean`                                   |                                             |
 | `flags`                                 | `number`                                    | Raw `m_fFlags` bitmask                      |
 | `ownerEntityHandle`                     | `number`                                    | Raw `m_hOwnerEntity` handle                 |
-| `controller`                            | `Player \| undefined`                       | Owning controller, linked by `pawnEntityId` |
+| `controller`                            | `Player \| undefined`                       | Pawn's `m_hController` (the human while they control a bot), else the controller whose `pawnEntityId` matches |
 
 `Vector` is re-exported from the package root: `import type { Vector } from 'cs2parser'`.

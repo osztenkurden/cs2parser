@@ -25,6 +25,19 @@ Node cases require a version capable of running the TypeScript benchmark worker.
 
 `scripts/benchmark-snappy.mjs` remains available for isolated codec comparisons; it verifies decompressed output against native Snappy before timing.
 
+## Entity pipeline
+
+The opt-in [`pipeline`](parsing.md#entity-pipeline) option moves entity decoding
+to a Web Worker. The worker sends compact records (creates, deletes and decoded
+values) in batches of 256 packets, at most four batches in flight; the main
+thread applies them in packet order and delivers the queued events. Smaller
+batches lose more to messaging than they gain in latency.
+
+On a 259 MB full match (`EntityMode.ALL`, one desktop machine) a parse takes about
+1.85 s instead of 2.0 s on Bun and 1.87 s instead of 2.0 s on Node 26. The main
+thread stays the bottleneck: applying records to `parser.entities` is about half
+of its time and waits on the worker under 0.1 s.
+
 ## Worker benchmarks
 
 An experimental Bun-only Web Workers benchmark compares verified aggregate

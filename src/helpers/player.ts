@@ -85,7 +85,13 @@ export class Player extends EntityHelper<'CCSPlayerController'> {
 
 	// --- Alive State ---
 
+	/**
+	 * From the pawn's life state when the player has a pawn: the controller's `m_bPawnIsAlive`
+	 * trails a death by a few ticks, so a `player_death` victim still read as alive.
+	 */
 	get isAlive(): boolean {
+		const pawn = this.pawn;
+		if (pawn?.entity) return pawn.isAlive;
 		return this.prop('CCSPlayerController.m_bPawnIsAlive') ?? false;
 	}
 

@@ -32,6 +32,10 @@ const generateSerializableField = (
 
 	const ft = findFieldType(name);
 	const varType = name;
+	// Variant serializers are matched by name; like the engine, their version is not consulted.
+	const polymorphicTypes = (field.polymorphic_types ?? []).map(type =>
+		serializerMessage.symbols.at(type.polymorphic_field_serializer_name_sym!)!
+	);
 
 	const f: ConstructorField = {
 		fieldEnumType: null,
@@ -40,6 +44,7 @@ const generateSerializableField = (
 		sendNode,
 		varType,
 		serializer_name: serName,
+		polymorphicTypes,
 		encoder: encName,
 		encodeFlags: field.encode_flags ?? 0,
 		lowValue: field.low_value ?? 0,

@@ -140,6 +140,8 @@ parser.on('updatestringtable', update => {});
 parser.on('clearallstringtables', () => {});
 
 // Entity lifecycle (requires EntityMode.ALL / ONLY_GAME_RULES)
+// Once per entity lifetime: FullPacket snapshots that re-send a live entity (same class and
+// serial) rebuild its properties without a second entitycreated.
 parser.on('entitycreated', ([entityId, classId, entityType, className, serial]) => {});
 parser.on('entityupdated', ({ entityId, propId, value }) => {});
 parser.on('entitydeleted', entityId => {});

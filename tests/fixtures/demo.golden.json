@@ -704,5 +704,22 @@
 			{ "tick": 180000, "playersSha256": "a897d1c4a309fcbe8865bf4409f64bf8e187bb954571b935941a9414ab42490b" }
 		],
 		"final": { "playersSha256": "a897d1c4a309fcbe8865bf4409f64bf8e187bb954571b935941a9414ab42490b" }
+	},
+	"simulationTimeScaleCorrection": {
+		"reason": "Decode m_flSimulationTime / m_flAnimTime (FloatSimulationTimeDecoder) as server ticks x 1/64, CS2's tick interval, instead of x 1/30 (a Dota leftover; values read about 2.13x too large). Audited by taking the prior parser output at every checkpoint and the final state, recovering each value's tick count as round(v x 30) (908 values, each checked to be an exact 1/30 multiple) and re-decoding it as ticks x 1/64, and confirming the result is byte-identical to the current canonical output.",
+		"sourceCommit": "uncommitted (2026-11-30, follows efe65a8)",
+		"mode": "ALL",
+		"snapshots": [
+			{ "tick": 1, "entitiesSha256": "f5d40bc833d50ab3d136ccbfc550983d2ae25c21392408fceea18e02aab34850" },
+			{ "tick": 1024, "entitiesSha256": "8d7450f807479661f39b9863463097d730e9bf9a29d450970fa791bb045c105f" },
+			{ "tick": 16384, "entitiesSha256": "501a6847c5779b3d76b480cb1d3fffb4ef5e753715296988a3a65d8c9578c916" },
+			{ "tick": 32768, "entitiesSha256": "3f7e2e1600a368f8c3fe05f58bea2cf526d56ea6cd1abc6936e77c3092570f05" },
+			{ "tick": 65536, "entitiesSha256": "c2299231bd59430a7898439c6751da48e3c51b77fda03a721488a0b9b5fbbd71" },
+			{ "tick": 98304, "entitiesSha256": "255daf31ee07e4f3f9e3d5613248833543450a6361e8f56954f7e327b1c1779a" },
+			{ "tick": 131072, "entitiesSha256": "ab637951ecd0e2c71357a81c59caa41cc1cec21c1418aa7d921839264450a8df" },
+			{ "tick": 163840, "entitiesSha256": "e119d94bd4ed8f52bffd8f2afbed39202d24a945df21472864c12d36a4d147ee" },
+			{ "tick": 180000, "entitiesSha256": "f220a7ffd2418a3e19115cf033ac9f41884df221f24a8cf75f63c28fe45a3e37" }
+		],
+		"final": { "entitiesSha256": "ecd7ddf31fe6e77dc0f6994542369900ba74224f889020c6b93d0366813edfea" }
 	}
 }

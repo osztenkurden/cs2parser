@@ -129,21 +129,41 @@ const D_QANGLE_VAR = 17;
 const D_BASE = 18;
 const D_AMMO = 19;
 const D_QANGLE_PRES = 20;
-const D_GAME_MODE_RULES = 21;
+/** Base update of a polymorphic pointer: presence bit, then (if set) a ubitvar type index. */
+const D_POLYMORPHIC_POINTER = 21;
 const D_BINARY_BLOCK = 22;
 const D_CTRANSFORM = 23;
-// `fixed8` fields are one raw byte. The three variants keep the value type the field's varint
-// decoder produced before CS2 switched 8-bit integers and enums to this encoder.
+// `fixedN` integers are N raw bits. The three variants per width keep the value type the field's
+// varint decoder produced before CS2 moved 8-bit integers and enums to `fixed8`.
 const D_FIXED8_SIGNED = 24;
 const D_FIXED8_UNSIGNED = 25;
 const D_FIXED8_UNSIGNED64 = 26;
+const D_FIXED16_SIGNED = 27;
+const D_FIXED16_UNSIGNED = 28;
+const D_FIXED16_UNSIGNED64 = 29;
+const D_FIXED32_SIGNED = 30;
+const D_FIXED32_UNSIGNED = 31;
+const D_FIXED32_UNSIGNED64 = 32;
+// Parameterized decoders are objects tagged with one of these.
+const D_QANGLE_BITS = 33;
+const D_VECTOR = 34;
 
 export type QuantalizedFloatDecoder = {
 	type: typeof D_QUANTALIZED_FLOAT;
 	/** Parameters owned by the schema and shared by its cloned fields. */
 	decoder: Readonly<QuantalizedFloat>;
 };
-export type Decoder = number | QuantalizedFloatDecoder;
+/** QAngle with 1-31 bits per component: each is `bits * 360 / 2^bits` degrees. */
+export type QAngleBitsDecoder = { type: typeof D_QANGLE_BITS; bits: number };
+/** Vector whose components use their own float decoder (Vector2D/Vector4D, quantized vectors). */
+export type VectorDecoder = { type: typeof D_VECTOR; size: number; component: Decoder };
+export type Decoder = number | QuantalizedFloatDecoder | QAngleBitsDecoder | VectorDecoder;
+/** Tags of the parameterized (object) decoders. */
+export const DecoderTypes = {
+	QuantizedFloat: D_QUANTALIZED_FLOAT,
+	QAngleBits: D_QANGLE_BITS,
+	Vector: D_VECTOR
+} as const;
 
 export const Decoders = {
 	VectorNormalDecoder: D_VECTOR_NORMAL,
@@ -166,25 +186,39 @@ export const Decoders = {
 	BaseDecoder: D_BASE,
 	AmmoDecoder: D_AMMO,
 	QanglePresDecoder: D_QANGLE_PRES,
-	GameModeRulesDecoder: D_GAME_MODE_RULES,
+	PolymorphicPointerDecoder: D_POLYMORPHIC_POINTER,
 	BinaryBlockDecoder: D_BINARY_BLOCK,
 	CTransformDecoder: D_CTRANSFORM,
 	Fixed8SignedDecoder: D_FIXED8_SIGNED,
 	Fixed8UnsignedDecoder: D_FIXED8_UNSIGNED,
-	Fixed8Unsigned64Decoder: D_FIXED8_UNSIGNED64
+	Fixed8Unsigned64Decoder: D_FIXED8_UNSIGNED64,
+	Fixed16SignedDecoder: D_FIXED16_SIGNED,
+	Fixed16UnsignedDecoder: D_FIXED16_UNSIGNED,
+	Fixed16Unsigned64Decoder: D_FIXED16_UNSIGNED64,
+	Fixed32SignedDecoder: D_FIXED32_SIGNED,
+	Fixed32UnsignedDecoder: D_FIXED32_UNSIGNED,
+	Fixed32Unsigned64Decoder: D_FIXED32_UNSIGNED64
+};
+
+const FIXED_DECODERS: Record<number, readonly [signed: number, unsigned: number, unsigned64: number]> = {
+	8: [D_FIXED8_SIGNED, D_FIXED8_UNSIGNED, D_FIXED8_UNSIGNED64],
+	16: [D_FIXED16_SIGNED, D_FIXED16_UNSIGNED, D_FIXED16_UNSIGNED64],
+	32: [D_FIXED32_SIGNED, D_FIXED32_UNSIGNED, D_FIXED32_UNSIGNED64]
 };
 
 /**
- * Raw-byte decoder for a `fixed8` field, chosen from the decoder its base type would otherwise
- * get so that int8 stays signed and 8-bit enums decoded as bigint stay bigint.
+ * Raw-bit decoder for a `fixed8`/`fixed16`/`fixed32` integer, chosen from the decoder its base
+ * type would otherwise get so int8 stays signed and enums decoded as bigint stay bigint.
+ * Floats, bools, strings and vectors keep their own decoder: the encoder only applies to integers.
  */
-const fixed8Decoder = (decoder: Decoder): Decoder => {
-	if (decoder === D_SIGNED) return D_FIXED8_SIGNED;
-	if (decoder === D_UNSIGNED64) return D_FIXED8_UNSIGNED64;
-	// Every other base type seen with `fixed8` is unsigned. An unexpected one still reads exactly
-	// 8 bits, which keeps the rest of the entity update aligned.
-	return D_FIXED8_UNSIGNED;
+const fixedDecoder = (decoder: Decoder, bits: number): Decoder => {
+	const [signed, unsigned, unsigned64] = FIXED_DECODERS[bits]!;
+	if (decoder === D_SIGNED) return signed;
+	if (decoder === D_UNSIGNED64) return unsigned64;
+	if (decoder === D_UNSIGNED || decoder === D_BASE || decoder === D_CENTITY_HANDLE) return unsigned;
+	return decoder;
 };
+const FIXED_ENCODER = /^fixed(8|16|32)$/;
 
 const decoderMap: { [K in string]?: Decoder } = {
 	bool: Decoders.BooleanDecoder,
@@ -341,15 +375,22 @@ type SerializerField = {
 type PointerField = {
 	serializer: SerializerN;
 	decoder: Decoder;
+	/**
+	 * Polymorphic pointers only: the serializers the wire's type index selects, where 0 is the
+	 * field's own serializer and 1..N its `polymorphic_types`. The active one is per entity.
+	 */
+	variants?: SerializerN[];
 };
 
-const initPointerField = (serializer: SerializerN): PointerField => {
-	const decoder = serializer.name === 'CCSGameModeRules' ? Decoders.GameModeRulesDecoder : Decoders.BooleanDecoder;
-	return {
-		serializer,
-		decoder
-	};
-};
+const initPointerField = (serializer: SerializerN, variants?: SerializerN[]): PointerField =>
+	variants
+		? { serializer, decoder: Decoders.PolymorphicPointerDecoder, variants }
+		: { serializer, decoder: Decoders.BooleanDecoder };
+
+const cloneSerializer = (serializer: SerializerN): SerializerN => ({
+	name: serializer.name,
+	fields: serializer.fields.map(field => field?.clone() ?? null)
+});
 
 type ValueField = {
 	decoder: Decoder;
@@ -394,12 +435,12 @@ export class Field<const T extends FieldTypeEnum = FieldTypeEnum> {
 			}
 			case FieldTypeEnum.Pointer: {
 				const value = this.value as PointerField;
+				const variants = value.variants?.map(cloneSerializer);
 				return new Field(FieldTypeEnum['Pointer'], {
-					serializer: {
-						name: value.serializer.name,
-						fields: value.serializer.fields.map(field => field?.clone() ?? null)
-					},
-					decoder: value.decoder
+					// Variant 0 is the pointer's own serializer, so both share one clone.
+					serializer: variants ? variants[0]! : cloneSerializer(value.serializer),
+					decoder: value.decoder,
+					...(variants ? { variants } : {})
 				}) as Field<T>;
 			}
 
@@ -457,7 +498,8 @@ export type Class = {
 
 export const constructorFieldHelper = {
 	findCategory: (field: ConstructorField) => {
-		if (isPointer(field)) return FieldCategory.Pointer;
+		// A field with polymorphic types is a pointer even when its type name isn't one.
+		if (isPointer(field) || field.polymorphicTypes?.length) return FieldCategory.Pointer;
 		if (isVector(field)) return FieldCategory.Vector;
 		if (isArray(field)) return FieldCategory.Array;
 		return FieldCategory.Value;
@@ -467,14 +509,12 @@ export const constructorFieldHelper = {
 			return Decoders.VectorNormalDecoder;
 		}
 
-		const floatType = constructorFieldHelper.findFloatDecoder(field);
-		if (floatType === Decoders.NoscaleDecoder) {
-			return Decoders.VectorNoscaleDecoder;
-		}
-		if (floatType === Decoders.FloatCoordDecoder) {
-			return Decoders.VectorFloatCoordDecoder;
-		}
-		return Decoders.VectorNormalDecoder;
+		// Every component goes through the field's float decoder. The two common 3-component
+		// shapes keep their dedicated (WASM-accelerated) decoders.
+		const component = constructorFieldHelper.findFloatDecoder(field);
+		if (n === 3 && component === Decoders.NoscaleDecoder) return Decoders.VectorNoscaleDecoder;
+		if (n === 3 && component === Decoders.FloatCoordDecoder) return Decoders.VectorFloatCoordDecoder;
+		return { type: D_VECTOR, size: n, component };
 	},
 	findFloatDecoder: (field: ConstructorField): Decoder => {
 		if (field.varName === 'm_flSimulationTime' || field.varName === 'm_flAnimTime') {
@@ -506,14 +546,30 @@ export const constructorFieldHelper = {
 		if (field.encoder === 'm_angEyeAngles') {
 			return Decoders.QanglePitchYawDecoder;
 		}
-		if (field.bitcount !== 0) {
-			return Decoders.Qangle3Decoder;
-		}
-
+		// 32 bits are three raw floats; fewer are fixed-point angles; none means presence bits + coords.
+		if (field.bitcount >= 32) return Decoders.Qangle3Decoder;
+		if (field.bitcount > 0) return { type: D_QANGLE_BITS, bits: field.bitcount };
 		return Decoders.QangleVarDecoder;
 	},
-	decode: (reader: BitBuffer, decoder: Decoder) => {
-		if (typeof decoder === 'object') return decodeQfloat(reader, decoder.decoder);
+	decode: (reader: BitBuffer, decoder: Decoder): unknown => {
+		if (typeof decoder === 'object') {
+			switch (decoder.type) {
+				case D_QUANTALIZED_FLOAT:
+					return decodeQfloat(reader, decoder.decoder);
+				case D_QANGLE_BITS:
+					return [
+						reader.readAngle(decoder.bits),
+						reader.readAngle(decoder.bits),
+						reader.readAngle(decoder.bits)
+					];
+				case D_VECTOR: {
+					const out = new Array<unknown>(decoder.size);
+					for (let i = 0; i < decoder.size; i++)
+						out[i] = constructorFieldHelper.decode(reader, decoder.component);
+					return out;
+				}
+			}
+		}
 		// Fast checks for the 3 most common decoder types
 		if (decoder === D_UNSIGNED) return reader.ReadUVarInt32();
 		if (decoder === D_BOOLEAN) return reader.readBoolean();
@@ -522,7 +578,8 @@ export const constructorFieldHelper = {
 			case D_NOSCALE:
 				return reader.readFloat32LE();
 			case D_FLOAT_SIMULATION_TIME:
-				return reader.ReadUVarInt32() * (1 / 30);
+				// Server ticks at CS2's fixed 64 Hz tick rate (1/30 was a Dota leftover).
+				return reader.ReadUVarInt32() * (1 / 64);
 			case D_UNSIGNED:
 				return reader.ReadUVarInt32();
 			case D_QANGLE3:
@@ -559,14 +616,27 @@ export const constructorFieldHelper = {
 				return reader.decodeAmmo();
 			case D_QANGLE_PRES:
 				return reader.decodeQangleVariantPres();
-			case D_GAME_MODE_RULES:
-				return reader.ReadUBits(7);
+			case D_POLYMORPHIC_POINTER:
+				// -1 = no object; otherwise the index into the pointer's variants (0 = own serializer).
+				return reader.readBoolean() ? reader.readUbitVar() : -1;
 			case D_FIXED8_SIGNED:
 				return (reader.ReadUBits(8) << 24) >> 24;
 			case D_FIXED8_UNSIGNED:
 				return reader.ReadUBits(8);
 			case D_FIXED8_UNSIGNED64:
 				return BigInt(reader.ReadUBits(8));
+			case D_FIXED16_SIGNED:
+				return (reader.ReadUBits(16) << 16) >> 16;
+			case D_FIXED16_UNSIGNED:
+				return reader.ReadUBits(16);
+			case D_FIXED16_UNSIGNED64:
+				return BigInt(reader.ReadUBits(16));
+			case D_FIXED32_SIGNED:
+				return reader.ReadUBits(32) | 0;
+			case D_FIXED32_UNSIGNED:
+				return reader.ReadUBits(32);
+			case D_FIXED32_UNSIGNED64:
+				return BigInt(reader.ReadUBits(32));
 			case D_BINARY_BLOCK: {
 				const length = reader.ReadUVarInt32();
 				if (length > reader.RemainingBytes) throw new RangeError('Truncated binary block');
@@ -590,8 +660,19 @@ export const constructorFieldHelper = {
 	skip: (reader: BitBuffer, decoder: Decoder): void => {
 		// Keep the switch numeric and cheap scalar reads out of its allocating-decoder fallback.
 		if (typeof decoder === 'object') {
-			decodeQfloat(reader, decoder.decoder);
-			return;
+			switch (decoder.type) {
+				case D_QUANTALIZED_FLOAT:
+					decodeQfloat(reader, decoder.decoder);
+					return;
+				case D_QANGLE_BITS:
+					reader.consumePeeked(decoder.bits);
+					reader.consumePeeked(decoder.bits);
+					reader.consumePeeked(decoder.bits);
+					return;
+				case D_VECTOR:
+					for (let i = 0; i < decoder.size; i++) constructorFieldHelper.skip(reader, decoder.component);
+					return;
+			}
 		}
 		if (decoder === D_UNSIGNED) {
 			reader.ReadUVarInt32();
@@ -621,6 +702,16 @@ export const constructorFieldHelper = {
 			case D_FIXED8_UNSIGNED:
 			case D_FIXED8_UNSIGNED64:
 				reader.consumePeeked(8);
+				return;
+			case D_FIXED16_SIGNED:
+			case D_FIXED16_UNSIGNED:
+			case D_FIXED16_UNSIGNED64:
+				reader.consumePeeked(16);
+				return;
+			case D_FIXED32_SIGNED:
+			case D_FIXED32_UNSIGNED:
+			case D_FIXED32_UNSIGNED64:
+				reader.consumePeeked(32);
 				return;
 			case D_VECTOR_NORMAL: {
 				const hasX = reader.readBoolean();
@@ -671,9 +762,10 @@ export const constructorFieldHelper = {
 	findDecoder: (field: ConstructorField): Decoder => {
 		const decoder = constructorFieldHelper.findBaseDecoder(field);
 		// Since the 2026-11-11 CS2 update, every 8-bit integer and 8-bit enum (uint8 vector elements
-		// such as m_VoxelFrameData included) is sent with the `fixed8` encoder as one raw byte
-		// instead of a varint. Vector lengths are unaffected.
-		return field.encoder === 'fixed8' ? fixed8Decoder(decoder) : decoder;
+		// such as m_VoxelFrameData included) is sent with the `fixed8` encoder as raw bits instead of
+		// a varint; `fixed16`/`fixed32` follow the same rule. Vector lengths are unaffected.
+		const fixed = FIXED_ENCODER.exec(field.encoder);
+		return fixed ? fixedDecoder(decoder, Number(fixed[1])) : decoder;
 	},
 	/** Decoder for the field's type and name, before encoder-only wire changes such as `fixed8`. */
 	findBaseDecoder: (field: ConstructorField): Decoder => {
@@ -691,23 +783,20 @@ export const constructorFieldHelper = {
 			return Decoders.VectorNoscaleDecoder;
 		}
 
-		if (field.varName === 'm_pGameModeRules') {
-			return Decoders.GameModeRulesDecoder;
-		}
 		if (field.varName === 'm_iClip1') {
 			return Decoders.AmmoDecoder;
 		}
 
-		// For container types, the per-element decoder is derived from the inner generic
-		// type (e.g. CNetworkUtlVectorBase<CGlobalSymbol> → element uses StringDecoder).
+		// Container elements decode as the inner generic type, keeping this field's encoder, bit
+		// count and range (CNetworkUtlVectorBase<CGlobalSymbol> → strings, <Vector> with `coord` →
+		// coord vectors, <QAngle> with 13 bits → 13-bit angles).
 		if (
 			field.fieldType.genericType &&
 			(field.fieldType.baseType === 'CNetworkUtlVectorBase' ||
 				field.fieldType.baseType === 'CUtlVectorEmbeddedNetworkVar' ||
 				field.fieldType.baseType === 'CUtlVector')
 		) {
-			const innerDecoder = decoderMap[field.fieldType.genericType.baseType];
-			if (innerDecoder) return innerDecoder;
+			return constructorFieldHelper.findBaseDecoder({ ...field, fieldType: field.fieldType.genericType });
 		}
 
 		const decoder = decoderMap[field.fieldType.baseType];
@@ -825,17 +914,19 @@ export const constructorFieldHelper = {
 
 				case FieldTypeEnum.Pointer: {
 					const value = field.value as PointerField;
-					const result = `${serializerName}.${value.serializer.name}`;
-
-					constructorFieldHelper.traverseFields(
-						value.serializer.fields,
-						result,
-						map,
-						currentEntityId,
-						decoderMap,
-						propInfoMap,
-						container
-					);
+					// A polymorphic pointer's variants each get their own names (and prop ids), keyed by
+					// the variant serializer; variant 0 is the pointer's own serializer.
+					for (const serializer of value.variants ?? [value.serializer]) {
+						constructorFieldHelper.traverseFields(
+							serializer.fields,
+							`${serializerName}.${serializer.name}`,
+							map,
+							currentEntityId,
+							decoderMap,
+							propInfoMap,
+							container
+						);
+					}
 					break;
 				}
 				case FieldTypeEnum.Array: {
@@ -941,7 +1032,18 @@ export const constructorFieldHelper = {
 			}
 
 			if (field.category === FieldCategory.Pointer) {
-				elementField = new Field(FieldTypeEnum.Pointer, initPointerField(serializer));
+				const variants = field.polymorphicTypes?.length
+					? [
+							serializer,
+							...field.polymorphicTypes.map(name => {
+								const variant = serializers[name];
+								if (!variant)
+									throw new Error(`Polymorphic field ${field.varName}: unknown serializer ${name}`);
+								return variant;
+							})
+						]
+					: undefined;
+				elementField = new Field(FieldTypeEnum.Pointer, initPointerField(serializer, variants));
 			} else {
 				elementField = new Field(FieldTypeEnum.Serializer, { serializer });
 			}
@@ -980,6 +1082,8 @@ export type ConstructorField = {
 	sendNode: string;
 	varType: string;
 	serializer_name: string | null;
+	/** Serializer names a polymorphic pointer can switch to (`polymorphic_types`); usually empty. */
+	polymorphicTypes: string[];
 	encoder: string;
 	encodeFlags: number;
 	bitcount: number;

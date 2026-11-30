@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { constructorFieldHelper, Decoders, type Decoder } from '../../src/parser/entities/constructorFields.js';
+import {
+	constructorFieldHelper,
+	Decoders,
+	DecoderTypes,
+	type Decoder
+} from '../../src/parser/entities/constructorFields.js';
 import { getQuantalizedFloat } from '../../src/parser/entities/quantizedFloat.js';
 import { BitBuffer } from '../../src/parser/ubitreader.js';
 import { EntityWasm } from '../../src/parser/entities/entityWasm.js';
@@ -69,11 +74,60 @@ for (const name of ['BooleanDecoder', 'ComponentDecoder'] as const) {
 	for (const value of [0, 1]) cases.push([`${name} ${value}`, Decoders[name], w => w.write(value, 1)]);
 }
 cases.push(['NoscaleDecoder', Decoders.NoscaleDecoder, w => w.write(0xc1234567, 32)]);
-cases.push(['GameModeRulesDecoder', Decoders.GameModeRulesDecoder, w => w.write(0x65, 7)]);
+// Polymorphic pointer: presence bit, then a ubitvar type index (short form below 16, long form above).
+cases.push(['PolymorphicPointerDecoder absent', Decoders.PolymorphicPointerDecoder, w => w.write(0, 1)]);
+for (const index of [0, 3, 15])
+	cases.push([
+		`PolymorphicPointerDecoder ${index}`,
+		Decoders.PolymorphicPointerDecoder,
+		w => w.write(1, 1).write(index, 6)
+	]);
+cases.push([
+	'PolymorphicPointerDecoder 300',
+	Decoders.PolymorphicPointerDecoder,
+	w =>
+		w
+			.write(1, 1)
+			.write((300 & 15) | 32, 6)
+			.write(300 >> 4, 8)
+]);
 for (const name of ['Fixed8SignedDecoder', 'Fixed8UnsignedDecoder', 'Fixed8Unsigned64Decoder'] as const) {
 	for (const value of [0, 1, 0x7f, 0x80, 0xff])
 		cases.push([`${name} ${value}`, Decoders[name], w => w.write(value, 8)]);
 }
+for (const name of ['Fixed16SignedDecoder', 'Fixed16UnsignedDecoder', 'Fixed16Unsigned64Decoder'] as const) {
+	for (const value of [0, 1, 0x7fff, 0x8000, 0xffff])
+		cases.push([`${name} ${value}`, Decoders[name], w => w.write(value, 16)]);
+}
+for (const name of ['Fixed32SignedDecoder', 'Fixed32UnsignedDecoder', 'Fixed32Unsigned64Decoder'] as const) {
+	for (const value of [0, 1, 0x7fffffff, 0x80000000, 0xffffffff])
+		cases.push([`${name} ${value}`, Decoders[name], w => w.write(value, 32)]);
+}
+for (const bits of [1, 13, 31]) {
+	cases.push([
+		`QAngleBits ${bits}`,
+		{ type: DecoderTypes.QAngleBits, bits },
+		w =>
+			w
+				.write(0x5a5a5a5a & (2 ** bits - 1), bits)
+				.write(2 ** bits - 1, bits)
+				.write(1, bits)
+	]);
+}
+for (const size of [2, 4]) {
+	cases.push([
+		`Vector ${size} noscale`,
+		{ type: DecoderTypes.Vector, size, component: Decoders.NoscaleDecoder },
+		w => {
+			for (let i = 0; i < size; i++) w.write(0x3f800000 + i, 32);
+		}
+	]);
+}
+cases.push([
+	'Vector 3 quantized',
+	{ type: DecoderTypes.Vector, size: 3, component: { type: 0, decoder: getQuantalizedFloat(10, 0, -100, 100) } },
+	w => w.write(0x155, 10).write(0, 10).write(0x3ff, 10)
+]);
 cases.push(['Fixed64Decoder', Decoders.Fixed64Decoder, w => w.write(0xfedcba98, 32).write(0x76543210, 32)]);
 
 for (const name of ['VectorNoscaleDecoder', 'Qangle3Decoder', 'QanglePitchYawDecoder'] as const) {
@@ -205,6 +259,11 @@ const packetPlans = (classId: number): FieldPlan[] => [
 	}
 ];
 
+/** Decoders without a WASM kind: packets that use them must fall back to JS, never decode in WASM. */
+const jsOnly = (decoder: Decoder) =>
+	decoder === Decoders.PolymorphicPointerDecoder ||
+	(typeof decoder === 'object' && decoder.type === DecoderTypes.Vector);
+
 describe('packet-batched WASM value parity', () => {
 	test.each(cases)('%s matches JS values and cursors at every bit offset', (name, decoder, encode) => {
 		packetDecoder ??= new EntityWasm(packetPlans);
@@ -224,7 +283,12 @@ describe('packet-batched WASM value parity', () => {
 			reference.skipBytesBetter(Math.floor(start / 8));
 			reference.ReadUBits(start & 7);
 			const expected = constructorFieldHelper.decode(reference, decoder);
-			expect(packetDecoder.decode({ entity_data: bytes, updated_entries: 2 } as CSVCMsg_PacketEntities)).toBe(1);
+			const count = packetDecoder.decode({ entity_data: bytes, updated_entries: 2 } as CSVCMsg_PacketEntities);
+			if (jsOnly(decoder)) {
+				expect(count).toBeLessThan(0);
+				continue;
+			}
+			expect(count).toBe(1);
 			expect(packetDecoder.value(0)).toEqual(expected);
 			expect(packetDecoder.consumedBits).toBe(end);
 			expect(reference.RemainingBits).toBe(bytes.length * 8 - end);

@@ -98,6 +98,19 @@ const [volume] = parser.findEntities('CPostProcessingVolume');
 
 Gameplay classes are always stored, so a filter cannot break player, team, round or smoke helpers. `'all'` parses roughly 15-20% slower than the default on a full match. A listed name that does not exist in the demo emits one `debug` message. `'all'` is planned to become the default in v3.
 
+### Entity Pipeline
+
+`pipeline: true` decodes entity data on a [Web Worker](https://developer.mozilla.org/docs/Web/API/Worker) while the main thread keeps reading the demo, then applies the results in order. Events, entity state and their order are the same as a sequential parse; on a full match with `EntityMode.ALL` it saves roughly 5-10%. It is off by default and has no effect with `EntityMode.NONE` or HTTP broadcasts.
+
+```ts
+await parser.parseDemo('demo.dem', { entities: EntityMode.ALL, pipeline: true });
+```
+
+- It needs the global `Worker`: browsers and Bun have it; Node.js needs `--experimental-web-worker` (Node 26). Without it `parseDemo` rejects with a `TypeError`.
+- `pause()` and seeking are not available during a pipelined parse.
+- Delivery runs behind reading by up to about a thousand ticks, and messages are selected when they are read, so a listener added from inside another listener can miss events in that window. Add listeners before parsing.
+- The worker loads from `entityWorker.mjs` next to the parser. A bundler that relocates the parser can be pointed at the `cs2parser/entity-worker` export, e.g. with Vite: `import workerUrl from 'cs2parser/entity-worker?worker&url'` and `pipeline: { workerUrl }`.
+
 ### Parse Settings
 
 Network messages are decoded when something is listening for them, so most of the

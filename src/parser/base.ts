@@ -94,12 +94,16 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 	}
 
 	private _canPause = false;
+	/** The running parse uses the entity pipeline, whose delivered state trails the read position. */
+	private _pipelined = false;
 	private _paused = false;
 	private _pauseRequest?: { promise: Promise<void>; resolve: () => void; reject: (error: unknown) => void };
 	private _wake?: () => void;
 
 	/** Stop at the next complete tick boundary. Resolves after the paused notification. */
 	pause(): Promise<void> {
+		if (this._pipelined && !this._hasEnded)
+			return Promise.reject(new Error('Pause and seeking are not available with the pipeline option'));
 		if (!this._canPause || this._hasEnded)
 			return Promise.reject(new Error('Pause requires an active seekable demo parse'));
 		if (this._paused) return Promise.resolve();
@@ -205,6 +209,7 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 	): Promise<ParseOutcome> {
 		this.assertCanParse(options);
 		this._parsing = this._canPause = true;
+		this._pipelined = !!options.pipeline && (options.entities ?? EntityMode.NONE) !== EntityMode.NONE;
 		this._parseStartTime = performance.now();
 		return this._runSeekable(source, options);
 	}
@@ -248,7 +253,7 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 		} catch (error) {
 			if (!this._hasEnded || this._endResult?.status !== 'cancelled') this._fail(error);
 		} finally {
-			this._canPause = this._parsing = this._directWriteMode = false;
+			this._canPause = this._parsing = this._directWriteMode = this._pipelined = false;
 			this._paused = false;
 			this._wake?.();
 			this._pauseRequest?.reject(new Error('Parsing ended before it could pause'));

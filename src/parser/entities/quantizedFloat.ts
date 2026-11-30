@@ -53,7 +53,8 @@ export const getQuantalizedFloat = (
 		validateFlags(qf);
 	}
 
-	let steps = 1 << qf.bit_count;
+	// 2 ** n, not 1 << n: a shift wraps negative at 31 bits.
+	let steps = 2 ** qf.bit_count;
 
 	if ((qf.flags & QFF_ROUNDDOWN) != 0) {
 		const range = qf.high - qf.low;
@@ -71,16 +72,19 @@ export const getQuantalizedFloat = (
 			delta = 1.0;
 		}
 		const delta_log2 = Math.ceil(Math.log2(delta));
-		const range_2 = 1 << delta_log2;
+		// At most 32 bits are read; a larger range (corrupt schema) would never terminate below.
+		if (!(delta_log2 <= 31))
+			throw new RangeError(`Quantized float integer range too large: [${qf.low}, ${qf.high}]`);
+		const range_2 = 2 ** delta_log2;
 		let bit_count = qf.bit_count;
 
-		while (1 << bit_count <= range_2) {
+		while (2 ** bit_count <= range_2) {
 			bit_count += 1;
 		}
 
 		if (bit_count > qf.bit_count) {
 			qf.bit_count = bit_count;
-			steps = 1 << qf.bit_count;
+			steps = 2 ** qf.bit_count;
 		}
 
 		qf.offset = range_2 / steps;
@@ -88,24 +92,50 @@ export const getQuantalizedFloat = (
 	}
 
 	assignMultipliers(qf, steps);
-
-	if ((qf.flags & QFF_ROUNDDOWN) != 0) {
-		if (quantize(qf, qf.low) == qf.low) {
-			qf.flags &= ~QFF_ROUNDDOWN;
-		}
-	}
-	if ((qf.flags & QFF_ROUNDUP) != 0) {
-		if (quantize(qf, qf.high) == qf.high) {
-			qf.flags &= ~QFF_ROUNDUP;
-		}
-	}
-	if ((qf.flags & QFF_ENCODE_ZERO) != 0) {
-		if (quantize(qf, 0.0) == 0.0) {
-			qf.flags &= ~QFF_ENCODE_ZERO;
-		}
-	}
+	qf.flags = pruneFlags(bitcount, qf.flags, low_value ?? 0, high_value ?? 0);
 
 	return qf;
+};
+
+const f32 = Math.fround;
+
+/**
+ * Drop ROUNDDOWN / ROUNDUP / ENCODE_ZERO when the encoder would never need them, exactly as the
+ * engine decides it: float32 arithmetic with every intermediate rounded, and quantize() rounding to
+ * nearest. Each kept flag costs one bit before every value, so a wrong decision desyncs the entity
+ * stream — e.g. CBeam.m_fWidth (10 bits, [0, 102.3], ROUNDUP) quantizes 102.3 to 1022.99994, which
+ * rounds to 1023, so the engine drops ROUNDUP; truncating kept it and read a phantom bit.
+ * `flags` are the already validated flags. Decoding keeps its own (float64) arithmetic.
+ */
+const pruneFlags = (bitcount: number, flags: number, lowValue: number, highValue: number): number => {
+	if ((flags & (QFF_ROUNDDOWN | QFF_ROUNDUP | QFF_ENCODE_ZERO)) === 0) return flags;
+	const steps = 2 ** bitcount;
+	let low = f32(lowValue);
+	let high = f32(highValue);
+	if ((flags & QFF_ROUNDDOWN) !== 0) high = f32(high - f32(f32(high - low) / steps));
+	else if ((flags & QFF_ROUNDUP) !== 0) low = f32(low + f32(f32(high - low) / steps));
+
+	const range = f32(high - low);
+	const max = steps - 1;
+	let highLowMul = Math.abs(range) <= 0 ? max : f32(max / range);
+	if (f32(highLowMul * range) > max) {
+		for (const multiplier of Q_FLOAT_MULTIPLIERS) {
+			highLowMul = f32(f32(max / range) * f32(multiplier));
+			if (f32(highLowMul * range) <= max) break;
+		}
+	}
+	const decMul = f32(1 / (steps - 1));
+	const quantize = (value: number) => {
+		if (value < low) return low;
+		if (value > high) return high;
+		const i = Math.trunc(f32(f32(f32(value - low) * highLowMul) + 0.5));
+		return f32(low + f32(f32(high - low) * f32(f32(i) * decMul)));
+	};
+
+	if ((flags & QFF_ROUNDDOWN) !== 0 && quantize(low) === low) flags &= ~QFF_ROUNDDOWN;
+	if ((flags & QFF_ROUNDUP) !== 0 && quantize(high) === high) flags &= ~QFF_ROUNDUP;
+	if ((flags & QFF_ENCODE_ZERO) !== 0 && quantize(0) === 0) flags &= ~QFF_ENCODE_ZERO;
+	return flags;
 };
 
 const Q_FLOAT_MULTIPLIERS = [0.9999, 0.99, 0.9, 0.8, 0.7];
@@ -114,7 +144,7 @@ const assignMultipliers = (qf: QuantalizedFloat, steps: number) => {
 	qf.high_low_mul = 0.0;
 	const range = qf.high - qf.low;
 
-	const high: number = qf.bit_count === 32 ? 0xfffffffe : (1 << qf.bit_count) - 1;
+	const high: number = qf.bit_count === 32 ? 0xfffffffe : 2 ** qf.bit_count - 1;
 
 	let high_mul: number = Math.abs(range) <= 0.0 ? high : high / range;
 
@@ -130,16 +160,6 @@ const assignMultipliers = (qf: QuantalizedFloat, steps: number) => {
 
 	qf.high_low_mul = high_mul;
 	qf.dec_mul = 1.0 / (steps - 1);
-};
-const quantize = (qf: QuantalizedFloat, val: number) => {
-	if (val < qf.low) {
-		return qf.low;
-	}
-	if (val > qf.high) {
-		return qf.high;
-	}
-	const i = Math.floor((val - qf.low) * qf.high_low_mul);
-	return qf.low + (qf.high - qf.low) * (i * qf.dec_mul);
 };
 const validateFlags = (qf: QuantalizedFloat) => {
 	if (qf.flags === 0) {

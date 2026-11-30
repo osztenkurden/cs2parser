@@ -14,20 +14,28 @@ export function annotateGameEvent(
 	if ('userid' in event && eventName !== 'player_connect') {
 		event.player = resolvePlayer(parser, event.userid);
 	}
-	if (!event.player && Number.isInteger(event.userid_pawn)) {
-		const id = event.userid_pawn & 0x7ff;
-		event.player = id === 0x7ff ? null : (parser.getPawn(id)?.controller ?? null);
-	}
+	if (!event.player) event.player = resolvePawn(parser, event.userid_pawn) ?? event.player;
 
+	// When the slot does not resolve (a stale connection id, or no slot at all), fall back to the
+	// controller currently driving the pawn named in the matching `*_pawn` key.
 	if ('attacker' in event) {
-		event.attackerPlayer = resolvePlayer(parser, event.attacker);
+		event.attackerPlayer =
+			resolvePlayer(parser, event.attacker) ?? resolvePawn(parser, event.attacker_pawn) ?? null;
 	}
 
 	if ('assister' in event) {
-		event.assisterPlayer = resolvePlayer(parser, event.assister);
+		event.assisterPlayer =
+			resolvePlayer(parser, event.assister) ?? resolvePawn(parser, event.assister_pawn) ?? null;
 	}
 
 	return event;
+}
+
+/** Controller of the pawn in a `*_pawn` entity handle; `undefined` when the event has no such key. */
+function resolvePawn(parser: DemoReader, handle: unknown): Player | null | undefined {
+	if (!Number.isInteger(handle)) return undefined;
+	const id = (handle as number) & 0x3fff;
+	return id === 0x3fff ? null : (parser.getPawn(id)?.controller ?? null);
 }
 
 function resolvePlayer(parser: DemoReader, userId: number): Player | null {

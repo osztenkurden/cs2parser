@@ -1,5 +1,5 @@
 // AUTO-GENERATED - DO NOT EDIT
-// Generated from demo: fut-vs-mouz-m3-nuke.dem on 2026-11-12 (build: 10955, patch: 14197)
+// Generated from demo: fut-vs-mouz-m3-nuke.dem on 2026-11-30 (build: 10955, patch: 14197)
 
 /** Prefixes all keys of T with "P." */
 type Prefixed<P extends string, T> = {
@@ -97,6 +97,10 @@ interface _CBodyComponentPoint {
 }
 
 interface _CCSGameRules {
+	readonly "CCSGameModeRules_ArmsRace.m_WeaponSequence"?: string[];
+	readonly "CCSGameModeRules_Deathmatch.m_flDMBonusStartTime"?: number;
+	readonly "CCSGameModeRules_Deathmatch.m_flDMBonusTimeLength"?: number;
+	readonly "CCSGameModeRules_Deathmatch.m_sDMBonusWeapon"?: string;
 	readonly "m_arrProhibitedItemIndices"?: Uint16Array;
 	readonly "m_arrTournamentActiveCasterAccounts"?: Uint32Array;
 	readonly "m_bAnyHostageReached"?: boolean;
@@ -759,7 +763,7 @@ interface _CBaseModelEntityOwn extends _CBaseEntityOwn {
 	readonly "m_nObjectCulling"?: number;
 	readonly "m_nRenderFX"?: bigint;
 	readonly "m_nRenderMode"?: bigint;
-	readonly "m_vecRenderAttributes"?: ReadonlyArray<{ readonly "m_ID"?: number; readonly "m_Values"?: [number, number, number] }>;
+	readonly "m_vecRenderAttributes"?: ReadonlyArray<{ readonly "m_ID"?: number; readonly "m_Values"?: [number, number, number, number] }>;
 }
 
 interface _CBasePlayerControllerOwn extends Prefixed<"m_vecVelocity", _VecVelocityFields> {
@@ -1624,12 +1628,12 @@ interface _CPathParticleRopeOwn extends _CSoundEventSphereEntityOwn {
 	readonly "m_flSlack"?: number;
 	readonly "m_iEffectIndex"?: bigint;
 	readonly "m_nEffectState"?: number;
-	readonly "m_PathNodes_Color"?: number[];
+	readonly "m_PathNodes_Color"?: [number, number, number][];
 	readonly "m_PathNodes_PinEnabled"?: boolean[];
-	readonly "m_PathNodes_Position"?: number[];
+	readonly "m_PathNodes_Position"?: [number, number, number][];
 	readonly "m_PathNodes_RadiusScale"?: Float32Array;
-	readonly "m_PathNodes_TangentIn"?: number[];
-	readonly "m_PathNodes_TangentOut"?: number[];
+	readonly "m_PathNodes_TangentIn"?: [number, number, number][];
+	readonly "m_PathNodes_TangentOut"?: [number, number, number][];
 }
 
 interface _CPathSimpleOwn extends _CBaseEntityOwn {
@@ -1856,9 +1860,9 @@ interface _CRagdollManagerOwn {
 
 interface _CRagdollPropOwn extends _CBaseAnimGraphOwn {
 	readonly "m_flBlendWeight"?: number;
-	readonly "m_ragAngles"?: number[];
+	readonly "m_ragAngles"?: [number, number, number][];
 	readonly "m_ragEnabled"?: boolean[];
-	readonly "m_ragPos"?: number[];
+	readonly "m_ragPos"?: [number, number, number][];
 }
 
 interface _CRagdollPropAttachedOwn extends _CRagdollPropOwn {
@@ -1910,11 +1914,11 @@ interface _CShatterGlassShardPhysicsOwn extends _CBaseModelEntityOwn {
 	readonly "m_ShardDesc.m_nModelID"?: number;
 	readonly "m_ShardDesc.m_solid"?: number;
 	readonly "m_ShardDesc.m_SurfacePropStringToken"?: number;
-	readonly "m_ShardDesc.m_vecPanelSize"?: [number, number, number];
-	readonly "m_ShardDesc.m_vecPanelVertices"?: number[];
-	readonly "m_ShardDesc.m_vecStressPositionA"?: [number, number, number];
-	readonly "m_ShardDesc.m_vecStressPositionB"?: [number, number, number];
-	readonly "m_ShardDesc.m_vInitialPanelVertices"?: number[];
+	readonly "m_ShardDesc.m_vecPanelSize"?: [number, number];
+	readonly "m_ShardDesc.m_vecPanelVertices"?: [number, number][];
+	readonly "m_ShardDesc.m_vecStressPositionA"?: [number, number];
+	readonly "m_ShardDesc.m_vecStressPositionB"?: [number, number];
+	readonly "m_ShardDesc.m_vInitialPanelVertices"?: [number, number, number, number][];
 }
 
 interface _CSkyCameraOwn extends _CBaseEntityOwn, Prefixed<"m_skyboxData", _Skybox3dFields> {

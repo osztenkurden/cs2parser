@@ -37,7 +37,8 @@
 			"types": "./dist/browser.d.mts",
 			"import": "./dist/browser.mjs",
 			"default": "./dist/browser.mjs"
-		}
+		},
+		"./entity-worker": "./dist/entityWorker.mjs"
 	},
 	"scripts": {
 		"typecheck": "tsc && tsc -p tsconfig.browser.json",
