@@ -148,7 +148,7 @@ The `Player` class wraps a `CCSPlayerController` entity. It links to the player'
 | `pawnEntityId` | `number \| null`     | Decoded from `m_hPlayerPawn` handle |
 | `pawn`         | `PlayerPawn \| null` | Linked pawn entity                  |
 | `isAlive`      | `boolean`                   | Pawn life state; controller `m_bPawnIsAlive` (which lags a death by a few ticks) only without a pawn                                                             |
-| `inventory`    | `InventorySnapshot \| null` | Owned copy of this pawn's items and active weapon; `null` until resolved. Requires a mode with players — see [equipment lifecycles](events.md#equipment-lifecycles) |
+| `inventory`    | `InventorySnapshot \| null` | Frozen snapshot of this pawn's items and active weapon, replaced on each change; `null` until resolved. Requires a mode with players — see [equipment lifecycles](events.md#equipment-lifecycles) |
 
 **Pawn shortcuts** (delegate to `pawn`, return a safe default if there's no pawn)
 

@@ -184,6 +184,10 @@ new Sky(new DemoReader({ entities: EntityMode.GAMEPLAY }), id); // type error
 
 **Removed exports.** `ParseOptions` (use `ReaderOptions`) and `EntityClassFilter`. New exports: `ReaderOptions`, `EntityModeValue`, `NoneMode`, `GameRulesMode`, `GameplayMode`, `AllMode`, `StoredClass`, `GameplayClassName`, `CoreReader`, `UnstoredEntity`, `ReaderStoring` and related reader types.
 
+### Inventory snapshots are shared and frozen
+
+`player.inventory` and the `inventory_snapshot` event return the stored snapshot, frozen, instead of a fresh copy per read. The types were already read-only, so typed code is unaffected; JavaScript that edits a snapshot now throws in strict mode. Copy it first: `structuredClone(player.inventory)`. Reading the getter every tick no longer clones the inventory, which on a full match took more CPU than parsing itself.
+
 ## Breaking Async Parsing Contract (2.1.0)
 
 All async parsing APIs now reject on failure, including I/O, corrupt data,

@@ -135,6 +135,20 @@ const matchesItem = (event: Event, item: InventoryItem) =>
 	event.item === item.className.replace(/^CWeapon|^C/, '').toLowerCase() ||
 	(event.item === 'knife' && item.name === 'knife');
 
+/**
+ * Freeze a stored snapshot before handing it out. Snapshots are replaced on every change and never
+ * edited, so every reader can share one frozen object instead of a per-read copy (per-tick readers
+ * spent most of a parse cloning). Freezing on first read also covers snapshots restored by seeking,
+ * which arrive as unfrozen clones.
+ */
+const shared = (snapshot: InventorySnapshot): InventorySnapshot => {
+	if (Object.isFrozen(snapshot)) return snapshot;
+	for (const item of snapshot.items) Object.freeze(item);
+	if (snapshot.activeItem) Object.freeze(snapshot.activeItem);
+	Object.freeze(snapshot.items);
+	return Object.freeze(snapshot);
+};
+
 /** @internal Tick-coalesced dependency tracking. State contains only cloneable values for seeking. */
 export class EquipmentTracker {
 	static emptyState = () => ({
@@ -193,7 +207,7 @@ export class EquipmentTracker {
 
 	getInventory(player: Player): InventorySnapshot | null {
 		const snapshot = this.state.inventories.get(player.pawnEntityId ?? -1);
-		return snapshot ? structuredClone(snapshot) : null;
+		return snapshot ? shared(snapshot) : null;
 	}
 
 	changed(id: number) {
@@ -357,7 +371,7 @@ export class EquipmentTracker {
 		for (const { id, previous, next } of changes) {
 			const player = this.player(id);
 			if (!previous || previous.pawnHandle !== next.pawnHandle) {
-				emitted.push({ event_name: 'inventory_snapshot', player, inventory: structuredClone(next) });
+				emitted.push({ event_name: 'inventory_snapshot', player, inventory: shared(next) });
 				continue;
 			}
 			for (const item of previous.items) {

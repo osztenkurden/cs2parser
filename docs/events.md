@@ -94,7 +94,7 @@ An `InventoryItem` identifies a network entity, not an individual grenade:
 
 IDs differ when an entity index is reused with another serial. A grenade handle identifies a **stack**, not an individual grenade within it: ammunition counts supply its quantity. Stacks can merge or split into different entities; there is no faithful per-grenade identity across those operations. Projectile IDs identify a separate entity and are not asserted to be inventory IDs.
 
-`player.inventory` returns an owned copy of the complete `InventorySnapshot` (`items`, `activeItem`, and `pawnHandle`), not just an item array, and is cheap to read. To obtain all inventories, iterate `parser.playerControllers` and read each player's getter.
+`player.inventory` returns the complete `InventorySnapshot` (`items`, `activeItem`, and `pawnHandle`), not just an item array, and is cheap to read every tick. The snapshot is frozen and shared with other readers; each change replaces it with a new object, so comparing references detects changes. Copy it (`structuredClone`) before editing. To obtain all inventories, iterate `parser.playerControllers` and read each player's getter.
 
 `item_remove` means removal from inventory, including ammo decrements, death cleanup, transfers, and entity destruction. It does not infer a purchase, consumption, or death reason. `physicalDrop` is confirmed only when the handle leaves the inventory and that same entity survives with an explicit invalid owner and belongs to no other inventory; `false` means "not confirmed", never "consumed" or "destroyed". An ammo decrement alone is not a drop. Later evidence in a different tick does not retroactively change the event.
 
