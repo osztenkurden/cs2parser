@@ -104,7 +104,7 @@ function observeUserCommands(reader: DemoReader<GameplayMode>) {
 		const base = command.cmd?.base;
 		const handle = base?.pawn_entity_handle;
 		if (!base?.viewangles || handle === undefined || handle === 0x00ffffff) return;
-		const entityId = handle & 0x7ff;
+		const entityId = handle & 0x3fff;
 		let list = recent.get(entityId);
 		if (!list) recent.set(entityId, (list = []));
 		list.push({ x: base.viewangles.x ?? 0, y: base.viewangles.y ?? 0 });

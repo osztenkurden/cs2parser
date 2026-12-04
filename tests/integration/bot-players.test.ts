@@ -44,7 +44,7 @@ describe.skipIf(!existsSync(demoPath))('bot gameplay fixture', () => {
 					if (
 						typeof pawnHandle === 'number' &&
 						pawnHandle !== -1 &&
-						reader.getPawn(pawnHandle & 0x7ff)?.controller?.entityId !== player.entityId
+						reader.getPawn(pawnHandle & 0x3fff)?.controller?.entityId !== player.entityId
 					)
 						pawnMismatches++;
 				}
@@ -56,7 +56,7 @@ describe.skipIf(!existsSync(demoPath))('bot gameplay fixture', () => {
 		}
 		reader.on('GE_FireBulletsId', shot => {
 			if (shot.player === undefined) return;
-			const player = reader.getPawn(shot.player & 0x7ff)?.controller;
+			const player = reader.getPawn(shot.player & 0x3fff)?.controller;
 			if (player?.isBot) botShotMessages++;
 		});
 		const end = await reader.parseDemo(demoPath);

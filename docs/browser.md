@@ -6,6 +6,8 @@
 
 Use the dedicated `cs2parser/browser` export. It shares the parser, entity helpers, and events with the server export and uses an embedded WASM Snappy decoder. No Node globals, separate WASM assets, workers, or cross-origin isolation are required. Applications can also use this export inside their own module worker.
 
+Libraries that import `cs2parser` and run in both Node and browsers need no special handling: the root export has a `browser` condition, so bundlers building for the browser (Vite, webpack, esbuild, Rollup, Bun) resolve `cs2parser` to this build. Its types still come from the server export, so applications should import `cs2parser/browser` directly.
+
 ```ts
 import { DemoReader, EntityMode } from 'cs2parser/browser';
 

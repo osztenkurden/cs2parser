@@ -97,7 +97,7 @@ function actor(event: CombatEvent, role: 'userid' | 'attacker' | 'assister', ann
 		coverage.unresolved++;
 		return null;
 	}
-	if (typeof pawnHandle === 'number' && pawnHandle !== -1 && player.pawnEntityId !== (pawnHandle & 0x7ff)) {
+	if (typeof pawnHandle === 'number' && pawnHandle !== -1 && player.pawnEntityId !== (pawnHandle & 0x3fff)) {
 		coverage.changedPawnReferences++;
 	}
 	return rowFor(player);

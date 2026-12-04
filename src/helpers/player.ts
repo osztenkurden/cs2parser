@@ -4,8 +4,6 @@ import type { PlayerPawn, Vector } from './playerPawn.js';
 import type { Team } from './team.js';
 import { EntityHelper, type HelperReader } from './entityHelper.js';
 
-const PLAYER_ENTITY_HANDLE_MISSING = 2047;
-
 export class Player extends EntityHelper<'CCSPlayerController'> {
 	private cachedSteamIdValue: bigint | undefined;
 	private cachedSteamId = '';
@@ -68,8 +66,8 @@ export class Player extends EntityHelper<'CCSPlayerController'> {
 
 	get pawnEntityId(): number | null {
 		const handle = this.prop('CCSPlayerController.m_hPlayerPawn');
-		if (handle === undefined || (handle & 0x7ff) === PLAYER_ENTITY_HANDLE_MISSING) return null;
-		return handle & 0x7ff;
+		if (handle === undefined || (handle & 0x3fff) === 0x3fff) return null;
+		return handle & 0x3fff;
 	}
 
 	get pawn(): PlayerPawn | null {

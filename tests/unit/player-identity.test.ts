@@ -170,6 +170,18 @@ describe('player identity', () => {
 		expect(event.attackerPlayer).toBe(attacker);
 		expect(event.player).toBe(victim);
 	});
+
+	test('pawn link uses the 14-bit entity index of the handle', () => {
+		const reader = new DemoReader({ entities: EntityMode.GAMEPLAY });
+		const player = controller(reader, 0);
+		reader.entities[2100] = { className: 'CCSPlayerPawn', classId: 2, entityType: 0, properties: {} };
+		Object.assign(player.entity!.properties, { 'CCSPlayerController.m_hPlayerPawn': (5 << 14) | 2100 });
+		expect(player.pawnEntityId).toBe(2100);
+		expect(player.pawn?.entityId).toBe(2100);
+		Object.assign(player.entity!.properties, { 'CCSPlayerController.m_hPlayerPawn': 0xffffff });
+		expect(player.pawnEntityId).toBeNull();
+		expect(player.pawn).toBeNull();
+	});
 });
 
 test('Steam ID conversion follows value changes, property replacement, and entity deletion', () => {
