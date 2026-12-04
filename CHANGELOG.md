@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.0](https://github.com/osztenkurden/cs2parser/compare/v3.0.1...v3.1.0) (2026-12-04)
+
+
+### Features
+
+* expose additional utilities ([7e61ce4](https://github.com/osztenkurden/cs2parser/commit/7e61ce44da127ecbe620f9c6ac8a8a3be73ef30f))
+
 ## [3.0.1](https://github.com/osztenkurden/cs2parser/compare/v3.0.0...v3.0.1) (2026-12-04)
 
 
