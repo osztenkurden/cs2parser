@@ -3,6 +3,7 @@ import type { CMsgPlayerInfo } from '../ts-proto/networkbasetypes.js';
 import type { PlayerPawn, Vector } from './playerPawn.js';
 import type { Team } from './team.js';
 import { EntityHelper, type HelperReader } from './entityHelper.js';
+import { entityIdFromHandle } from './entityHandle.js';
 
 export class Player extends EntityHelper<'CCSPlayerController'> {
 	private cachedSteamIdValue: bigint | undefined;
@@ -66,8 +67,7 @@ export class Player extends EntityHelper<'CCSPlayerController'> {
 
 	get pawnEntityId(): number | null {
 		const handle = this.prop('CCSPlayerController.m_hPlayerPawn');
-		if (handle === undefined || (handle & 0x3fff) === 0x3fff) return null;
-		return handle & 0x3fff;
+		return handle === undefined ? null : entityIdFromHandle(handle);
 	}
 
 	get pawn(): PlayerPawn | null {

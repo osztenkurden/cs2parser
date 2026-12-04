@@ -166,3 +166,18 @@ for (const { entityId } of c4Entities) {
 	console.log(c4.clipAmmo);
 }
 ```
+
+## Entity handles
+
+Properties such as `m_hPlayerPawn`, `m_hOwnerEntity` and `m_hMyWeapons`, and game-event keys such as `userid_pawn`, hold entity handles, not entity IDs. A handle keeps the entity ID (index) in its 14 low bits and a serial number above them. `entityIdFromHandle` returns the ID, or `null` for an invalid handle (`0xFFFFFF`, or `-1` in game events):
+
+```ts
+import { entityIdFromHandle } from 'cs2parser';
+
+parser.gameEvents.on('player_death', event => {
+	const id = entityIdFromHandle(event.userid_pawn);
+	const victim = id === null ? null : parser.getPawn(id)?.controller;
+});
+```
+
+Game-event annotations (`event.player`, `attackerPlayer`) already resolve the `*_pawn` keys this way. The serial is ignored: an entity ID can be reused by a later entity, so compare full handles when that matters.

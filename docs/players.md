@@ -110,7 +110,7 @@ bun scripts/analyze-players.ts "C:\steamcmd\bot_gameplay.dem"
 
 The script reports human and bot scores, event K/D/A, damage, shots, headshots, position, aim angles, command counts, and annotation coverage. It uses `EntityMode.GAMEPLAY`; optional messages still require a listener.
 
-Bot input commands may not be present in a recording. In this fixture, all `usercommand` messages belong to the human player. Bot movement and aim remain available through pawn properties, while `GE_FireBulletsId` messages provide shot origin, angles, recoil, spread, and inaccuracy. Subscribe to that message and resolve `message.player` through `parser.getPawn(message.player & 0x3fff)?.controller` when the field is defined. These are shot observations, not a reconstruction of missing bot inputs.
+Bot input commands may not be present in a recording. In this fixture, all `usercommand` messages belong to the human player. Bot movement and aim remain available through pawn properties, while `GE_FireBulletsId` messages provide shot origin, angles, recoil, spread, and inaccuracy. Subscribe to that message and, when `message.player` is defined, resolve it through [`entityIdFromHandle`](entities.md#entity-handles) and `parser.getPawn(id)?.controller`. These are shot observations, not a reconstruction of missing bot inputs.
 
 Helper defaults such as `0` or `false` can also mean a property has not arrived. Inspect raw `player.entity?.properties` or `player.pawn?.entity?.properties` when distinguishing missing data from a measured zero matters.
 

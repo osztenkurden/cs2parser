@@ -1,6 +1,7 @@
 import type { BaseDemoReader as DemoReader } from '../parser/base.js';
 import type { Player } from './player.js';
 import { EntityHelper, type HelperReader } from './entityHelper.js';
+import { entityIdFromHandle } from './entityHandle.js';
 
 const CELL_BITS = 9;
 const MAX_COORD = 1 << 14;
@@ -89,8 +90,9 @@ export class PlayerPawn extends EntityHelper<'CCSPlayerPawn'> {
 	 */
 	get controller(): Player | undefined {
 		const handle = this.prop('CCSPlayerPawn.m_hController');
-		if (handle !== undefined && (handle & 0x3fff) !== 0x3fff) {
-			const player = this._parser.getPlayer(handle & 0x3fff);
+		const id = handle === undefined ? null : entityIdFromHandle(handle);
+		if (id !== null) {
+			const player = this._parser.getPlayer(id);
 			if (player) return player;
 		}
 		return this._parser.playerControllers.find(player => player.pawnEntityId === this.entityId);

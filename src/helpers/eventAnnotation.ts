@@ -1,5 +1,6 @@
 import type { BaseDemoReader as DemoReader } from '../parser/base.js';
 import type { Player } from './player.js';
+import { entityIdFromHandle } from './entityHandle.js';
 
 /**
  * Annotates a game event with resolved Player helper references.
@@ -34,8 +35,8 @@ export function annotateGameEvent(
 /** Controller of the pawn in a `*_pawn` entity handle; `undefined` when the event has no such key. */
 function resolvePawn(parser: DemoReader, handle: unknown): Player | null | undefined {
 	if (!Number.isInteger(handle)) return undefined;
-	const id = (handle as number) & 0x3fff;
-	return id === 0x3fff ? null : (parser.getPawn(id)?.controller ?? null);
+	const id = entityIdFromHandle(handle as number);
+	return id === null ? null : (parser.getPawn(id)?.controller ?? null);
 }
 
 function resolvePlayer(parser: DemoReader, userId: number): Player | null {

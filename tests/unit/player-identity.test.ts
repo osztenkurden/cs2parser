@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { DemoReader, EntityMode, type GameplayMode } from '../../src/index.js';
+import { DemoReader, EntityMode, entityIdFromHandle, type GameplayMode } from '../../src/index.js';
 import { annotateGameEvent as annotate } from '../../src/helpers/eventAnnotation.js';
 import type { BaseDemoReader } from '../../src/parser/base.js';
 import { parseStringTable } from '../../src/parser/stringtables.js';
@@ -181,6 +181,15 @@ describe('player identity', () => {
 		Object.assign(player.entity!.properties, { 'CCSPlayerController.m_hPlayerPawn': 0xffffff });
 		expect(player.pawnEntityId).toBeNull();
 		expect(player.pawn).toBeNull();
+	});
+
+	test('entityIdFromHandle keeps the 14-bit index and maps invalid handles to null', () => {
+		expect(entityIdFromHandle((5 << 14) | 2100)).toBe(2100);
+		expect(entityIdFromHandle((1023 << 14) | 16382)).toBe(16382);
+		expect(entityIdFromHandle(0)).toBe(0);
+		// game events carry handles as signed 32-bit integers (a live player_death's userid_pawn)
+		expect(entityIdFromHandle(-388202161)).toBe(335);
+		for (const invalid of [0xffffff, 0xffffffff, -1, 0x3fff]) expect(entityIdFromHandle(invalid)).toBeNull();
 	});
 });
 

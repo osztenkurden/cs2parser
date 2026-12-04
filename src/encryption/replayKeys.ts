@@ -1,4 +1,4 @@
-import { CDataGCCStrike15_v2_MatchInfo } from '../ts-proto/cstrike15_gcmessages.js';
+import { decodeMatchInfo } from '../parser/matchInfo.js';
 
 /** Convert a GC uint64 key (bigint or decimal/0x-prefixed string) to Valve's 16 ASCII hex bytes. */
 export function decodeEncryptionKey(value: bigint | string): Uint8Array {
@@ -12,8 +12,7 @@ export function decodeEncryptionKey(value: bigint | string): Uint8Array {
 
 /** Extract the public chat key from the byte contents of a matching .dem.info file. */
 export function extractPublicEncryptionKey(info: Uint8Array): Uint8Array {
-	const match = CDataGCCStrike15_v2_MatchInfo.decode(info);
-	const key = match.watchablematchinfo?.cl_decryptdata_key_pub;
+	const key = decodeMatchInfo(info).watchablematchinfo?.cl_decryptdata_key_pub;
 	if (key === undefined || key === '0') throw new Error('Match info contains no public demo decryption key');
 	return decodeEncryptionKey(key);
 }

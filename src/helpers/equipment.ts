@@ -1,5 +1,6 @@
 import type { BaseDemoReader } from '../parser/base.js';
 import type { Player } from './player.js';
+import { entityIdFromHandle } from './entityHandle.js';
 
 /** Identity belongs to a network entity (including its serial), not an individual grenade in a stack. */
 export interface InventoryItem {
@@ -224,8 +225,8 @@ export class EquipmentTracker {
 		for (const pawn of this.state.dependencies.get(id) ?? []) this.state.dirty.add(pawn);
 	}
 	private entity(handle: number) {
-		const id = handle & 0x3fff;
-		return id !== 0x3fff && this.handle(id) === handle >>> 0 ? this.parser.entities[id] : undefined;
+		const id = entityIdFromHandle(handle);
+		return id !== null && this.handle(id) === handle >>> 0 ? this.parser.entities[id] : undefined;
 	}
 	private prop(id: number, suffix: string): any {
 		const entity = this.parser.entities[id];
@@ -264,8 +265,8 @@ export class EquipmentTracker {
 		const items: InventoryItem[] = [];
 		let complete = true;
 		for (const handle of new Set(handles)) {
-			const entityId = handle & 0x3fff;
-			if (entityId === 0x3fff) continue;
+			const entityId = entityIdFromHandle(handle);
+			if (entityId === null) continue;
 			dependencies.add(entityId);
 			let dependents = this.state.dependencies.get(entityId);
 			if (!dependents) this.state.dependencies.set(entityId, (dependents = new Set()));
@@ -382,7 +383,7 @@ export class EquipmentTracker {
 					remaining === 0 &&
 					!!this.entity(item.handle) &&
 					typeof owner === 'number' &&
-					(owner & 0x3fff) === 0x3fff &&
+					entityIdFromHandle(owner) === null &&
 					!this.state.dependencies.get(item.entityId)?.size;
 				publish('item_remove', player, item, {
 					quantity: item.quantity - remaining,

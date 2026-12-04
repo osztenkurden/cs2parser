@@ -37,6 +37,7 @@ continues to expose the original ciphertext.
 
 The browser export and HTTP broadcasts accept the same `decryptionKey` option.
 In a browser, pass the `.dem.info` file's bytes to `extractPublicEncryptionKey`.
+To read the rest of the `.dem.info` (match ID, map, scores), use [`decodeMatchInfo`](metadata.md#match-info-deminfo).
 Sender `Player` helpers need `entities: EntityMode.GAMEPLAY` (or another mode with players), as with ordinary chat.
 The `chat` payload also includes `playerInfo`, the sender's userinfo entry (name,
 Steam ID, and other roster fields), available without entity parsing. It is `null`

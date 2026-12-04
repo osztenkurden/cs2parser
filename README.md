@@ -138,7 +138,7 @@ const header = await DemoReader.parseHeaderAsync('demo.dem');
 console.log(header?.map_name, header?.server_name);
 ```
 
-Metadata helpers read only the relevant parts of the demo. The browser export accepts bytes or a `File` / `Blob` instead of a filesystem path. See [Reading metadata](docs/metadata.md) for server info, file info, and synchronous alternatives.
+Metadata helpers read only the relevant parts of the demo. The browser export accepts bytes or a `File` / `Blob` instead of a filesystem path. See [Reading metadata](docs/metadata.md) for server info, file info, `.dem.info` match info, and synchronous alternatives.
 
 ## Documentation
 
@@ -146,11 +146,11 @@ Metadata helpers read only the relevant parts of the demo. The browser export ac
 | :--------------------------------------------- | :----------------------------------------------------------------- |
 | [Parsing demos](docs/parsing.md)               | Inputs, entity modes, settings, reader state, and cancellation     |
 | [Pausing and seeking](docs/seeking.md)         | Tick-boundary playback controls, FullPackets, and seekable sources |
-| [Reading metadata](docs/metadata.md)           | Header, server info, and file info without a full parse            |
+| [Reading metadata](docs/metadata.md)           | Header, server info, file info, and `.dem.info` match info         |
 | [Browser usage](docs/browser.md)               | Files, web streams, metadata, and WASM Snappy                      |
 | [Live HTTP broadcasts](docs/http-broadcast.md) | GOTV relays, options, descriptors, and wire format                 |
 | [Players and pawns](docs/players.md)           | Rosters, lookups, bot analysis, and helper properties              |
-| [Entities and match state](docs/entities.md)   | Teams, game rules, and typed entity access                         |
+| [Entities and match state](docs/entities.md)   | Teams, game rules, typed entity access, and entity handles         |
 | [Smokes](docs/smokes.md)                       | Seed voxels, density simulation, and visual comparison             |
 | [Game and parser events](docs/events.md)       | Typed game events, equipment and grenade lifecycles, parser events |
 | [Network messages](docs/network-messages.md)   | Subscriptions, user commands, and message discovery                |

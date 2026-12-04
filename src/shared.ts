@@ -25,6 +25,7 @@ export type {
 } from './parser/readerTypes.js';
 export type { MetadataInput } from './parser/metadata.js';
 export { decodeEncryptionKey, extractPublicEncryptionKey } from './encryption/replayKeys.js';
+export { decodeMatchInfo, type MatchInfo } from './parser/matchInfo.js';
 export type { ParseOutcome, BroadcastOutcome, ParseEnd } from './parser/entities/types.js';
 export { Player } from './helpers/player.js';
 export type {
@@ -39,6 +40,7 @@ export { PlayerPawn, type Vector } from './helpers/playerPawn.js';
 export { Team, TeamNumber } from './helpers/team.js';
 export { GameRules, WinRoundReason } from './helpers/gameRules.js';
 export { EntityHelper } from './helpers/entityHelper.js';
+export { entityIdFromHandle } from './helpers/entityHandle.js';
 export { SmokeHelper, type SmokeDensityVoxel } from './helpers/smoke.js';
 // Low-level voxel decode utilities — most consumers want SmokeHelper instead.
 export {
