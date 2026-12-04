@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.1](https://github.com/osztenkurden/cs2parser/compare/v3.0.0...v3.0.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* entity mask ([1589d72](https://github.com/osztenkurden/cs2parser/commit/1589d720a25771c4de20edf7293a10065431bf23))
+
 ## [3.0.0](https://github.com/osztenkurden/cs2parser/compare/v2.8.0...v3.0.0) (2026-11-30)
 
 
