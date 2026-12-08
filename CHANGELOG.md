@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.1](https://github.com/osztenkurden/cs2parser/compare/v3.1.0...v3.1.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* apply delta to the previous command's element at the same index ([dabab7b](https://github.com/osztenkurden/cs2parser/commit/dabab7b260b1af4bd95dd4e68d9e1fce23972858))
+
 ## [3.1.0](https://github.com/osztenkurden/cs2parser/compare/v3.0.1...v3.1.0) (2026-12-04)
 
 
