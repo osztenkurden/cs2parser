@@ -57,9 +57,10 @@ const freeze = (value: unknown): void => {
 };
 
 describe('usercmd delta generated-protobuf differential', () => {
-	test('replacement entries retain protobuf own undefined fields, including empty nested messages', () => {
+	test('new entries retain protobuf own undefined fields, including empty nested messages', () => {
 		for (const body of [[], fieldBytes(2, [])]) {
-			const payload = bytes(...fieldBytes(2, [...key(1, 7), ...fieldBytes(0, body)]));
+			// Truncate to 0 and regrow to 1, so entry 0 is encoded against an empty message.
+			const payload = bytes(...fieldBytes(2, [...key(0, 7), ...key(1, 7), ...fieldBytes(0, body)]));
 			const expected = CSGOUserCmdPB.decode(bytes(...fieldBytes(2, body))).input_history;
 			expect(applyUserCmdDelta(baseline(), payload)?.input_history).toStrictEqual(expected);
 		}
@@ -215,22 +216,33 @@ describe('usercmd delta ownership and ordered failures', () => {
 		const replace = fieldBytes(18, fieldBytes(0, [8, 9]));
 		const result = applyUserCmdDelta(previous, concat(fieldBytes(1, replace), fieldBytes(1, [16, 42])))!;
 		expect(result.base!.client_tick).toBe(42);
-		expect(result.base!.subtick_moves[0]!.button).toBe('9');
-		expect(result.base!.subtick_moves[0]!.pressed).toBeUndefined();
+		// The patch merges into the previous element 0.
+		expect(result.base!.subtick_moves).toStrictEqual([{ button: '9', pressed: true, when: 0.25 }]);
 		const resetThenPatch = applyUserCmdDelta(previous, concat([15], fieldBytes(1, [...replace, 16, 42])))!;
-		expect(resetThenPatch.base!.subtick_moves).toStrictEqual(result.base!.subtick_moves);
+		// After the reset the list is empty, so element 0 starts from an empty message.
+		expect(resetThenPatch.base!.subtick_moves).toHaveLength(1);
+		expect(resetThenPatch.base!.subtick_moves[0]!.button).toBe('9');
+		expect(resetThenPatch.base!.subtick_moves[0]!.pressed).toBeUndefined();
 		// The later base occurrence replaces the reset's scalar defaults, not its list reset.
 		expect(resetThenPatch.base!.forwardmove).toBe(previous.base!.forwardmove);
 		expect(applyUserCmdDelta(previous, concat(fieldBytes(1, replace), [15]))?.base?.subtick_moves).toEqual([]);
 	});
 
-	test('checks holes after all payloads, allowing later fills or truncation but not discarded malformed entries', () => {
+	test('grows with empty entries and checks gaps after all payloads, but not discarded malformed entries', () => {
 		const previous = baseline();
 		freeze(previous);
 		const grow = fieldBytes(2, key(2, 7));
 		const fill = fieldBytes(2, fieldBytes(1, [32, 42]));
+		const grown = applyUserCmdDelta(previous, bytes(...grow))?.input_history;
+		expect(grown).toHaveLength(2);
+		expect(grown![0]).toStrictEqual(previous.input_history[0]!);
+		expect(grown![1]).toStrictEqual(CSGOUserCmdPB.decode(bytes(...fieldBytes(2, []))).input_history[0]!);
 		expect(applyUserCmdDelta(previous, concat(grow, fill))?.input_history[1]!.render_tick_count).toBe(42);
 		expect(applyUserCmdDelta(previous, concat(grow, [23]))?.input_history).toEqual([]);
+		// An entry past the end without a length operation leaves a gap, unless later truncated.
+		const gap = fieldBytes(2, fieldBytes(2, [32, 42]));
+		expect(applyUserCmdDelta(previous, bytes(...gap))).toBeNull();
+		expect(applyUserCmdDelta(previous, concat(gap, fieldBytes(2, key(1, 7))))?.input_history).toHaveLength(1);
 		expect(applyUserCmdDelta(previous, concat(fieldBytes(2, fieldBytes(0, [32])), [23]))).toBeNull();
 		expect(applyUserCmdDelta(previous, concat(fieldBytes(2, key(4097, 7)), [23]))).toBeNull();
 		expect(applyUserCmdDelta(previous, concat(fieldBytes(2, fieldBytes(4096, [])), [23]))).toBeNull();

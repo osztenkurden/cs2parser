@@ -10,6 +10,9 @@ import {
 	getSmokeVoxelStateAt
 } from '../../src/index.js';
 import type { UserCommand } from '../../src/parser/entities/types.js';
+import { BitBuffer } from '../../src/parser/ubitreader.js';
+import { CSGOUserCmdPB } from '../../src/ts-proto/cs_usercmd.js';
+import { CSVCMsg_UserCommands, SVC_Messages } from '../../src/ts-proto/netmessages.js';
 
 const demoPath = process.env.CS2_DEMO_PATH ?? 'tests/fixtures/demo.dem';
 const demoAvailable = fs.existsSync(demoPath);
@@ -40,8 +43,45 @@ const usercommands = {
 	diagnostics: [] as string[],
 	sample: null as UserCommand | null,
 	still: { n: 0, exact: 0, sum: 0 },
-	control: { n: 0, far: 0 }
+	control: { n: 0, far: 0 },
+	/** Rebuilt commands compared with the full copy a later DEM_FullPacket carries. */
+	fullPacket: { compared: 0, withMoves: 0, mismatches: [] as string[] },
+	/** Commands whose button-bearing subtick moves were replayed against buttonstate1. */
+	replay: { checked: 0, failures: [] as string[] }
 };
+
+// A wire-7 reset leaves a field at its declared default here, while a full protobuf omits it:
+// compare values with defaults treated as absent.
+const DEFAULTS = new Set<unknown>([0, false, '0', '', -1, 0x00ffffff]);
+function withoutDefaults(value: unknown): unknown {
+	if (value instanceof Uint8Array) return value.length ? Array.from(value) : undefined;
+	if (Array.isArray(value)) return value.map(item => withoutDefaults(item) ?? {});
+	if (value && typeof value === 'object') {
+		const out: Record<string, unknown> = {};
+		for (const key of Object.keys(value).sort()) {
+			const item = withoutDefaults((value as Record<string, unknown>)[key]);
+			if (item !== undefined) out[key] = item;
+		}
+		return Object.keys(out).length ? out : undefined;
+	}
+	return DEFAULTS.has(value) ? undefined : value;
+}
+
+/** Replays the button-bearing subtick moves from the previous held mask; null if there are none. */
+function replayMoves(previousHeld: string, command: CSGOUserCmdPB): boolean | null {
+	let held = BigInt(previousHeld);
+	let touched = 0n;
+	for (const move of command.base?.subtick_moves ?? []) {
+		if (move.button === undefined) return false;
+		const bit = BigInt(move.button);
+		if (bit === 0n) continue; // analog/view-only step: pressed is legitimately unset
+		if (move.pressed === undefined) return false;
+		touched |= bit;
+		held = move.pressed ? held | bit : held & ~bit;
+	}
+	if (touched === 0n) return null;
+	return ((held ^ BigInt(command.base!.buttons_pb!.buttonstate1!)) & touched) === 0n;
+}
 
 // Entity slots are reused; key by entity object to retain each lifetime.
 const journals = new Map<object, { data: Uint8Array; size: number }>();
@@ -93,7 +133,18 @@ function observeUserCommands(reader: DemoReader<GameplayMode>) {
 	const WINDOW = 4;
 	const recent = new Map<number, { x: number; y: number }[]>();
 	const prevEye = new Map<number, { pitch: number; yaw: number }>();
+	const latest = new Map<number, UserCommand>();
 	reader.on('usercommand', command => {
+		const previousHeld = latest.get(command.playerSlot)?.cmd?.base?.buttons_pb?.buttonstate1;
+		latest.set(command.playerSlot, command);
+		const held = command.cmd?.base?.buttons_pb?.buttonstate1;
+		if (command.isDelta && previousHeld !== undefined && held !== undefined) {
+			const consistent = replayMoves(previousHeld, command.cmd!);
+			if (consistent !== null) {
+				u.replay.checked++;
+				if (!consistent) u.replay.failures.push(`slot ${command.playerSlot} cmd ${command.cmdNumber}`);
+			}
+		}
 		u.total++;
 		if (command.isDelta) u.delta++;
 		else u.full++;
@@ -109,6 +160,28 @@ function observeUserCommands(reader: DemoReader<GameplayMode>) {
 		if (!list) recent.set(entityId, (list = []));
 		list.push({ x: base.viewangles.x ?? 0, y: base.viewangles.y ?? 0 });
 		if (list.length > WINDOW) list.shift();
+	});
+	// Each DEM_FullPacket repeats every player's latest command in full: an oracle for the
+	// delta reconstruction, decoded here independently of the parser's own packet loop.
+	reader.on('DEM_FullPacket', fullPacket => {
+		const data = fullPacket.packet?.data;
+		if (!data) return;
+		const bits = new BitBuffer(data);
+		while (bits.RemainingBits > 8) {
+			const id = bits.readUbitVar();
+			const body = new Uint8Array(bits.ReadUVarInt32());
+			bits.readBytes(body);
+			if (id !== SVC_Messages.svc_UserCmds) continue;
+			for (const full of CSVCMsg_UserCommands.decode(body).commands) {
+				const rebuilt = latest.get(full.player_slot ?? -1);
+				if (!full.data || !rebuilt?.cmd || rebuilt.cmdNumber !== full.cmd_number) continue;
+				const expected = CSGOUserCmdPB.decode(full.data);
+				u.fullPacket.compared++;
+				if (expected.base?.subtick_moves.length) u.fullPacket.withMoves++;
+				const same = JSON.stringify(withoutDefaults(expected)) === JSON.stringify(withoutDefaults(rebuilt.cmd));
+				if (!same) u.fullPacket.mismatches.push(`slot ${full.player_slot} cmd ${full.cmd_number}`);
+			}
+		}
 	});
 	reader.on('tickend', () => {
 		const rules = reader.gameRules;
@@ -237,6 +310,19 @@ describe.skipIf(!demoAvailable)('full GAMEPLAY-mode demo parse', () => {
 			expect(Math.abs(base.viewangles!.x ?? 0)).toBeLessThanOrEqual(90.5);
 			expect(Math.abs(base.viewangles!.y ?? 0)).toBeLessThanOrEqual(180.5);
 			expect(u.sample!.deltaData).toBeInstanceOf(Uint8Array);
+		});
+
+		// Element payloads of subtick_moves/input_history are deltas onto the previous command's
+		// element at that index; decoding them from scratch lost unchanged fields.
+		test('rebuilt deltas equal the full copies in DEM_FullPacket', () => {
+			expect(u.fullPacket.compared).toBeGreaterThan(100);
+			expect(u.fullPacket.withMoves).toBeGreaterThan(0);
+			expect(u.fullPacket.mismatches.slice(0, 5)).toEqual([]);
+		});
+
+		test('replaying subtick button moves reproduces buttonstate1', () => {
+			expect(u.replay.checked).toBeGreaterThan(10_000);
+			expect(u.replay.failures.slice(0, 5)).toEqual([]);
 		});
 
 		test('a stationary aim matches the reconstructed command exactly', () => {

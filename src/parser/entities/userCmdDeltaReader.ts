@@ -118,6 +118,17 @@ export class DeltaReader {
 	}
 }
 
+const EMPTY_ELEMENT = new Uint8Array(0);
+
+/**
+ * Apply a repeated-field delta. Each payload is a sequence of index operations:
+ * `(n << 3) | 7` sets the length to `n` (dropping the tail, or appending empty
+ * elements), and `(i << 3) | 2` carries a delta for element `i`, merged into the
+ * element currently at that index. The baseline is the previous command's list,
+ * so an element that starts out empty is encoded against an empty message, even
+ * if a longer list existed before it was truncated. FullPacket copies of the same
+ * commands confirm this; it is also how demoinfocs-golang and demofile-net decode it.
+ */
 export function decodeReplacementList<T>(
 	payloads: Uint8Array[],
 	decode: (
@@ -130,7 +141,8 @@ export function decodeReplacementList<T>(
 	) => DeltaObject,
 	baseline: readonly T[]
 ): T[] {
-	const items: (T | undefined)[] = [...baseline];
+	// null marks an element appended empty by a length operation; undefined is a gap.
+	const items: (T | null | undefined)[] = [...baseline];
 	for (const payload of payloads) {
 		const reader = new DeltaReader(payload);
 		while (reader.pos < payload.length) {
@@ -138,14 +150,23 @@ export function decodeReplacementList<T>(
 			const index = tag >>> 3;
 			if ((tag & 7) === 7) {
 				if (index > 4096) throw new DeltaFormatError('repeated field length out of range');
-				items.length = index;
+				if (index <= items.length) items.length = index;
+				else while (items.length < index) items.push(null);
 			} else {
 				reader.wire(tag, 2);
 				if (index >= 4096) throw new DeltaFormatError('repeated element index out of range');
-				items[index] = decode(reader, reader.messageEnd(payload.length), undefined, undefined, '', true) as T;
+				const end = reader.messageEnd(payload.length);
+				const previous = items[index] ?? undefined;
+				// The generated readers copy the baseline element, so the previous command keeps its own.
+				items[index] = decode(reader, end, previous, undefined, '', previous === undefined) as T;
 			}
 		}
 	}
-	for (const item of items) if (item === undefined) throw new DeltaFormatError('repeated element was never provided');
+	for (let i = 0; i < items.length; i++) {
+		const item = items[i];
+		// An element past the end without a length operation leaves a gap that no rule fills.
+		if (item === undefined) throw new DeltaFormatError('repeated element was never provided');
+		if (item === null) items[i] = decode(new DeltaReader(EMPTY_ELEMENT), 0, undefined, undefined, '', true) as T;
+	}
 	return items as T[];
 }

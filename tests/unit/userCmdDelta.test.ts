@@ -240,19 +240,89 @@ describe('applyUserCmdDelta — malformed input', () => {
 			base: { subtick_moves: [keep, { button: '2', pressed: false, when: 0.5 }] }
 		} as unknown as CSGOUserCmdPB;
 
-		// Resize to 2 (0x17), then replace only index 1 with { button: 9 }.
+		// Resize to 2 (0x17), then patch index 1 with { button: 9 }.
 		const result = applyUserCmdDelta(baseline, bytes(0x0a, 0x08, 0x92, 0x01, 0x05, 0x17, 0x0a, 0x02, 0x08, 0x09));
 		expect(result).not.toBeNull();
 		const moves = result!.base!.subtick_moves;
 		expect(moves).toHaveLength(2);
 		expect(moves[0]).toEqual(keep as never); // inherited, untouched
-		expect(moves[1]!.button).toBe('9');
+		// The patch is a delta onto the previous element at that index.
+		expect(moves[1]).toEqual({ button: '9', pressed: false, when: 0.5 } as never);
 	});
 
-	test('rejects a resize that leaves a slot nothing ever filled', () => {
+	test('a resize past the end appends empty elements', () => {
 		const baseline = { input_history: [], base: { subtick_moves: [] } } as unknown as CSGOUserCmdPB;
 		// Resize to 2 with an empty baseline and no elements supplied.
-		expect(applyUserCmdDelta(baseline, bytes(0x0a, 0x04, 0x92, 0x01, 0x01, 0x17))).toBeNull();
+		const moves = applyUserCmdDelta(baseline, bytes(0x0a, 0x04, 0x92, 0x01, 0x01, 0x17))?.base?.subtick_moves;
+		expect(moves).toHaveLength(2);
+		for (const move of moves!) {
+			expect(move.button).toBeUndefined();
+			expect(move.pressed).toBeUndefined();
+			expect(move.when).toBeUndefined();
+		}
+	});
+});
+
+/**
+ * Repeated-field element payloads are deltas onto the previous command's element at the
+ * same index; an element past the previous list's end starts empty. Verified against the
+ * full copies of the same commands that DEM_FullPacket carries, and matching
+ * demoinfocs-golang and demofile-net.
+ */
+describe('applyUserCmdDelta — repeated element baselines', () => {
+	// base { subtick_moves: [ (index 0) { pressed: true, when: 0.453125 } ] }: the shape of
+	// tests/fixtures/demo.dem slot 5 command 3072, whose unchanged button was omitted.
+	const pressOnly = bytes(0x0a, 0x0c, 0x92, 0x01, 0x09, 0x02, 0x07, 0x10, 0x01, 0x1d, 0x00, 0x00, 0xe8, 0x3e);
+
+	test('an element delta keeps the fields it omits from the previous element', () => {
+		const previous = {
+			input_history: [],
+			base: { subtick_moves: [{ button: '1024', pressed: false, when: 0.078125 }] }
+		} as unknown as CSGOUserCmdPB;
+		const snapshot = structuredClone(previous);
+		const moves = applyUserCmdDelta(previous, pressOnly)?.base?.subtick_moves;
+		expect(moves).toEqual([{ button: '1024', pressed: true, when: 0.453125 }] as never);
+		expect(previous).toEqual(snapshot);
+	});
+
+	test('an element past the previous end starts empty', () => {
+		const previous = { input_history: [], base: { subtick_moves: [] } } as unknown as CSGOUserCmdPB;
+		const move = applyUserCmdDelta(previous, pressOnly)?.base?.subtick_moves[0];
+		expect(move?.button).toBeUndefined();
+		expect(move?.pressed).toBe(true);
+	});
+
+	test('an element regrown after a truncation does not inherit the dropped element', () => {
+		const first = { button: '8', pressed: true, when: 0.25 };
+		const dropped = { button: '16', pressed: true, when: 0.5, yaw_delta: 1.5 };
+		const start = { input_history: [], base: { subtick_moves: [first, dropped] } } as unknown as CSGOUserCmdPB;
+		// Truncate to 1 (0x0f).
+		const shortened = applyUserCmdDelta(start, bytes(0x0a, 0x04, 0x92, 0x01, 0x01, 0x0f))!;
+		expect(shortened.base!.subtick_moves).toEqual([first] as never);
+		// Resize to 2 (0x17), then index 1 (0x0a) = { button: 1024 }.
+		const regrown = applyUserCmdDelta(
+			shortened,
+			bytes(0x0a, 0x09, 0x92, 0x01, 0x06, 0x17, 0x0a, 0x03, 0x08, 0x80, 0x08)
+		)!;
+		const moves = regrown.base!.subtick_moves;
+		expect(moves[0]).toEqual(first as never);
+		expect(moves[1]!.button).toBe('1024');
+		expect(moves[1]!.pressed).toBeUndefined();
+		expect(moves[1]!.when).toBeUndefined();
+		expect(moves[1]!.yaw_delta).toBeUndefined();
+	});
+
+	test('an input history element delta merges into the previous entry', () => {
+		const previous = {
+			input_history: [{ view_angles: { x: 1, y: 2, z: 0 }, render_tick_count: 10, player_tick_count: 11 }]
+		} as unknown as CSGOUserCmdPB;
+		const snapshot = structuredClone(previous);
+		// input_history: [ (index 0) { player_tick_count: 12 } ]
+		const result = applyUserCmdDelta(previous, bytes(0x12, 0x04, 0x02, 0x02, 0x30, 0x0c));
+		expect(result?.input_history).toEqual([
+			{ view_angles: { x: 1, y: 2, z: 0 }, render_tick_count: 10, player_tick_count: 12 }
+		] as never);
+		expect(previous).toEqual(snapshot);
 	});
 });
 
