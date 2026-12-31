@@ -1,9 +1,10 @@
+import { yieldToEventLoop } from './yield.js';
 import type { BaseDemoReader, SessionOptions } from './base.js';
 import { ParseSession } from './entities/parseSession.js';
 import { Storage } from './entities/entityMode.js';
 import type { ParseOutcome } from './entities/types.js';
 import { UnusableCheckpointError, type DecoderCheckpoint } from './replayState.js';
-import type { DemoByteSource } from '../replay/source.js';
+import type { DemoByteSource, ReusableByteSource } from '../replay/source.js';
 import { estimateCheckpointBytes } from '../replay/memory.js';
 
 export interface SeekOptions {
@@ -42,13 +43,18 @@ interface Location {
 }
 class TruncatedDemo extends Error {}
 const READ_AHEAD_BYTES = 256 * 1024;
+/** Free space in front of a reused read-ahead buffer, for the unread rest of the one before it. */
+const HEADROOM_BYTES = 64 * 1024;
 
 /** Internal random-access command reader with bounded read-ahead. */
 class Commands {
 	private cache: Uint8Array = new Uint8Array(0);
 	private carry: Uint8Array = new Uint8Array(0);
 	private cacheOffset = 0;
-	private pending?: { offset: number; promise: Promise<Uint8Array>; abort: AbortController };
+	private pending?: { offset: number; promise: Promise<Uint8Array>; abort: AbortController; buffer?: Uint8Array };
+	/** The reusable buffer `cache` lies in, and those nothing refers to any more. */
+	private cacheBuffer: Uint8Array | undefined;
+	private readonly spareBuffers: Uint8Array[] = [];
 	readonly size: number;
 	private source?: DemoByteSource;
 	bytesRead = 0;
@@ -75,6 +81,8 @@ class Commands {
 		this.stopReadAhead();
 		this.cache = new Uint8Array(0);
 		this.carry = new Uint8Array(0);
+		this.cacheBuffer = undefined;
+		this.spareBuffers.length = 0;
 		this.source = undefined;
 	}
 	private async read(offset: number, length: number, signal?: AbortSignal) {
@@ -86,6 +94,18 @@ class Commands {
 		this.bytesRead += bytes.length;
 		return bytes;
 	}
+	private async readInto(
+		source: ReusableByteSource,
+		buffer: Uint8Array,
+		offset: number,
+		length: number,
+		signal: AbortSignal
+	) {
+		const bytes = buffer.subarray(HEADROOM_BYTES, HEADROOM_BYTES + length);
+		await source.readInto(bytes, offset, signal);
+		this.bytesRead += length;
+		return bytes;
+	}
 	private async refill(offset: number, length: number, signal?: AbortSignal): Promise<Uint8Array> {
 		do {
 			const available =
@@ -93,39 +113,57 @@ class Commands {
 			const pending = this.pending;
 			this.pending = undefined;
 			let bytes: Uint8Array;
+			let buffer: Uint8Array | undefined;
 			if (pending?.offset === offset + available) {
 				bytes = await pending.promise;
+				buffer = pending.buffer;
 			} else {
+				// Its buffer may still be written to, so it is not reused.
 				pending?.abort.abort();
 				const fetched = Math.min(Math.max(length, this.readAhead), this.size - offset) - available;
 				bytes = await this.read(offset + available, fetched, signal);
 			}
 			signal?.throwIfAborted();
-			if (available) {
-				// Command decoding borrows its window only until it returns, just as
-				// stream parsing does. Compact into reusable storage across refills.
-				const size = available + bytes.length;
-				if (this.carry.length < size) this.carry = new Uint8Array(Math.max(size, this.carry.length * 2));
-				const joined = this.carry;
-				joined.set(this.cache.subarray(offset - this.cacheOffset));
-				joined.set(bytes, available);
-				this.cache = joined.subarray(0, size);
+			// Command decoding borrows its window only until it returns, just as stream parsing does,
+			// so the storage behind the previous window can be used again.
+			const previous = this.cacheBuffer;
+			if (buffer && available <= HEADROOM_BYTES) {
+				const start = HEADROOM_BYTES - available;
+				if (available) buffer.set(this.cache.subarray(offset - this.cacheOffset), start);
+				this.cache = buffer.subarray(start, HEADROOM_BYTES + bytes.length);
+				this.cacheBuffer = buffer;
 			} else {
-				this.cache = bytes;
+				if (available) {
+					const size = available + bytes.length;
+					if (this.carry.length < size) this.carry = new Uint8Array(Math.max(size, this.carry.length * 2));
+					const joined = this.carry;
+					joined.set(this.cache.subarray(offset - this.cacheOffset));
+					joined.set(bytes, available);
+					this.cache = joined.subarray(0, size);
+					if (buffer) this.spareBuffers.push(buffer);
+				} else {
+					this.cache = bytes;
+				}
+				this.cacheBuffer = undefined;
 			}
+			if (previous) this.spareBuffers.push(previous);
 			this.cacheOffset = offset;
 		} while (this.cache.length < length);
 		const end = this.cacheOffset + this.cache.length;
 		if (this.readAhead === READ_AHEAD_BYTES && end < this.size) {
 			const abort = new AbortController();
-			const promise = this.read(
-				end,
-				Math.min(this.readAhead, this.size - end),
-				signal ? AbortSignal.any([signal, abort.signal]) : abort.signal
-			);
+			const size = Math.min(this.readAhead, this.size - end);
+			const either = signal ? AbortSignal.any([signal, abort.signal]) : abort.signal;
+			const source = this.source;
+			let buffer: Uint8Array | undefined;
+			let promise: Promise<Uint8Array>;
+			if (source && 'readInto' in source) {
+				buffer = this.spareBuffers.pop() ?? new Uint8Array(HEADROOM_BYTES + READ_AHEAD_BYTES);
+				promise = this.readInto(source as ReusableByteSource, buffer, end, size, either);
+			} else promise = this.read(end, size, either);
 			// Report speculative read errors only if parsing reaches those bytes.
 			void promise.catch(() => {});
-			this.pending = { offset: end, promise, abort };
+			this.pending = { offset: end, promise, abort, buffer };
 		}
 		return this.cache.subarray(0, length);
 	}
@@ -209,7 +247,7 @@ export class SeekSession {
 	private lastYield = 0;
 	private cooperate(signal?: AbortSignal): void | Promise<void> {
 		if (performance.now() - this.lastYield > 16) {
-			return new Promise<void>(resolve => setTimeout(resolve, 0)).then(() => {
+			return yieldToEventLoop().then(() => {
 				this.lastYield = performance.now();
 				this.parser._reportSeekProgress(this.bytesRead);
 				signal?.throwIfAborted();

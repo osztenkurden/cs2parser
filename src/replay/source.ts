@@ -4,6 +4,12 @@ export interface DemoByteSource {
 	read(offset: number, length: number, signal?: AbortSignal): Promise<Uint8Array>;
 }
 
+/** @internal A source that can fill storage the reader reuses, instead of allocating per read. */
+export interface ReusableByteSource extends DemoByteSource {
+	/** Fill all of `target`. After a rejection the storage may still be written to. */
+	readInto(target: Uint8Array, offset: number, signal?: AbortSignal): Promise<void>;
+}
+
 /** Blob/File slices are read on demand; the complete file is never buffered. */
 export function blobDemoSource(blob: Blob): DemoByteSource {
 	return {

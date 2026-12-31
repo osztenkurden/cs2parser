@@ -2,9 +2,10 @@ import type { CSGOUserCmdPB } from '../../ts-proto/cs_usercmd.js';
 import {
 	decodeCSGOUserCmdPB,
 	decodeCSGOInputHistoryEntryPB,
-	decodeCSubtickMoveStep
+	decodeCSubtickMoveStep,
+	noListUpdates
 } from '../descriptors/generated/userCmdDeltaDecoders.js';
-import { DeltaReader, DeltaFormatError, decodeReplacementList, type ListUpdates } from './userCmdDeltaReader.js';
+import { DeltaReader, DeltaFormatError, decodeReplacementList } from './userCmdDeltaReader.js';
 
 /**
  * Apply Valve's wire-7 resets and replacement lists without normalizing to a
@@ -14,22 +15,26 @@ import { DeltaReader, DeltaFormatError, decodeReplacementList, type ListUpdates 
  */
 export const applyUserCmdDelta = (baseline: CSGOUserCmdPB, deltaData: Uint8Array): CSGOUserCmdPB | null => {
 	try {
-		const lists: ListUpdates = {};
+		const lists = noListUpdates();
+		const reader = new DeltaReader(deltaData);
 		const result = decodeCSGOUserCmdPB(
-			new DeltaReader(deltaData),
+			reader,
 			deltaData.length,
 			baseline,
-			lists
+			lists,
+			false
 		) as unknown as CSGOUserCmdPB;
-		if (lists['2'])
+		if (lists.list_2)
 			result.input_history = decodeReplacementList(
-				lists['2'],
+				reader,
+				lists.list_2,
 				decodeCSGOInputHistoryEntryPB,
 				baseline.input_history ?? []
 			);
-		if (lists['1.18']) {
+		if (lists.list_1_18) {
 			result.base!.subtick_moves = decodeReplacementList(
-				lists['1.18'],
+				reader,
+				lists.list_1_18,
 				decodeCSubtickMoveStep,
 				baseline.base?.subtick_moves ?? []
 			);

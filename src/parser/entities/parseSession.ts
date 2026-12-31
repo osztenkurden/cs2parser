@@ -1,3 +1,4 @@
+import { yieldToEventLoop } from '../yield.js';
 import { BitBuffer } from '../ubitreader.js';
 import { decoders, type DecoderKeys, type Decoders } from '../descriptors/decoders.js';
 import { CDemoSendTables, EDemoCommands, type CDemoClassInfo, type CDemoPacket } from '../../ts-proto/demo.js';
@@ -29,7 +30,8 @@ import { Storage, type EntityClassFilter } from './entityMode.js';
 import { type EmitQueue, type EventQueue, type OnDemandEvents, type emit } from './types.js';
 import { parseClassInfo, type ClassInfo } from './classInfo.js';
 import { UnusableCheckpointError, type DecoderCheckpoint } from '../replayState.js';
-import { EntityParser, type RecordTarget } from './entityParser.js';
+import { applyPropUpdate, EntityParser, recordPlans, type RecordTarget } from './entityParser.js';
+import { LazyMirror } from './lazyBytes.js';
 import { ENTITY_JOB, EntityPipeline, type PipelineOption } from './entityPipeline.js';
 import type { BaseDemoReader as DemoReader } from '../base.js';
 import { BinaryReaderEditable } from '../../binary-encoding/index.js';
@@ -76,12 +78,20 @@ const NEED_MORE_INPUT = Symbol('Need more demo input');
 
 const EMPTY_FRAME = new Uint8Array(0);
 
+const COMMAND_BLOCK_BYTES = 64 * 1024;
+
+const MESSAGE_SKIP = 1;
+const MESSAGE_HANDLE = 2;
+
 export class ParseSession {
 	private static readonly CARRY_INITIAL_SIZE = 1 * 1024 * 1024; // 1 MB
 	private packetBuffer = new Uint8Array(0);
-	private entityBuffer = new Uint8Array(0);
+	private commandBlock = new Uint8Array(0);
+	private commandBlockUsed = 0;
+	private readonly optionalReader = new BinaryReaderEditable(new Uint8Array(0));
 	private readonly gameEventQueue: CMsgSource1LegacyGameEvent[] = [];
-	private readonly packetEntitiesQueue: CSVCMsg_PacketEntities[] = [];
+	/** Entity messages of the current packet, as (first bit, byte length) pairs. */
+	private readonly entityMessages: number[] = [];
 
 	// Buffer state (replaces ByteBuffer for zero-overhead frame reading)
 	private _frameBuf: Uint8Array;
@@ -105,7 +115,6 @@ export class ParseSession {
 	private pipelineTarget: RecordTarget | null = null;
 	/** Instance baselines changed since the pipeline last received them. */
 	private baselinesDirty = false;
-	private readonly pipelinePackets: Uint8Array[] = [];
 	/** True while the messages of a DEM_FullPacket's embedded packet are being parsed. */
 	private inFullPacket = false;
 	private fullPacketIndependent = false;
@@ -141,6 +150,8 @@ export class ParseSession {
 	// Subscription state, refreshed once per packet. See refreshSubscriptions().
 	// Registry IDs are bounded; 0 = unresolved, 1 = disabled, 2 = enabled.
 	private readonly _enabledCache = new Uint8Array(messageById.length);
+	/** What parsePacket does with a message id: 0 = undecided, else MESSAGE_SKIP / MESSAGE_HANDLE. */
+	private readonly _messageActions = new Uint8Array(4096);
 	private readonly _derivedSources = new Set<number>();
 	/** Running CSGOUserCmdPB per player slot — what delta commands are applied to. */
 	private readonly _userCmdBaselines: (CSGOUserCmdPB | null)[] = [];
@@ -338,7 +349,7 @@ export class ParseSession {
 					const now = Date.now();
 					if (now - lastYieldTime >= 16) {
 						lastYieldTime = now;
-						await new Promise<void>(resolve => setTimeout(resolve, 0));
+						await yieldToEventLoop();
 					}
 				} catch (e) {
 					// Queue delivery has already finalized the parser on a listener exception.
@@ -561,20 +572,28 @@ export class ParseSession {
 		else this.emitMainQueue(this.eventQueue);
 	}
 
-	private startPipeline(sendTables: Uint8Array, classInfo: CDemoClassInfo, parsed: ClassInfo) {
-		const target: RecordTarget = {
+	/** Start the worker at the file header: it loads while this thread gets to the class info. */
+	private createPipeline(): EntityPipeline {
+		this.pipelineTarget = {
 			entities: this.parser.entities,
-			propInfoById: parsed.propInfoById,
-			classes: parsed.classes,
-			onLifecycleUpdate: id => this.parser._equipment.changed(id)
+			plans: [],
+			classes: [],
+			onLifecycleUpdate: id => this.parser._equipment.changed(id),
+			lazy: new LazyMirror(applyPropUpdate)
 		};
-		if (this.pipelineTarget) Object.assign(this.pipelineTarget, target);
-		else this.pipelineTarget = target;
-		this.pipeline ??= new EntityPipeline(
+		return new EntityPipeline(
 			this.pipelineOption,
 			this.emitMainQueue as unknown as (queue: [string, unknown][]) => void,
 			this.pipelineTarget
 		);
+	}
+
+	private startPipeline(sendTables: Uint8Array, classInfo: CDemoClassInfo, parsed: ClassInfo) {
+		this.pipeline ??= this.createPipeline();
+		const target = this.pipelineTarget!;
+		target.entities = this.parser.entities;
+		target.plans = recordPlans(parsed.propInfoById);
+		target.classes = parsed.classes;
 		const parser = this.entityParser!;
 		const storedClasses = parsed.classes.flatMap(cls => (cls && parser.storesClass(cls.name) ? [cls.name] : []));
 		this.pipeline.setClassInfo(sendTables, classInfo, this.entityMode === Storage.GAME_RULES, storedClasses);
@@ -602,9 +621,10 @@ export class ParseSession {
 		await this.pipeline?.drain();
 	}
 
-	/** Pipeline: stop the worker (end, cancel or failure). */
+	/** End, cancel or failure: stop the pipeline worker and let go of the entity decoder's memory. */
 	closePipeline(): void {
 		this.pipeline?.close();
+		this.entityParser?.release();
 	}
 
 	get pipelined(): boolean {
@@ -855,6 +875,7 @@ export class ParseSession {
 			}
 			case EDemoCommands.DEM_FileHeader:
 				this.enqueueEvent('header', this.baseParse(decoder.decode, size, isCompressed));
+				if (this.pipelineOption) this.pipeline ??= this.createPipeline();
 				break;
 			case EDemoCommands.DEM_Packet:
 			case EDemoCommands.DEM_SignonPacket:
@@ -926,6 +947,16 @@ export class ParseSession {
 	 * a message Valve added since the protos were last pulled. Those are still
 	 * reachable through `anymessage` so they can be identified without a release.
 	 */
+	private needsMessage(id: number): boolean {
+		const entry = messageById[id];
+		if (entry?.core) return entry.id !== SVC_Messages.svc_PacketEntities || this.entityMode !== Storage.NONE;
+		return (
+			this.rawListener ||
+			(entry !== undefined && this.isMessageEnabled(entry.name, entry.id)) ||
+			(id === SVC_Messages.svc_EncryptedData && this.decryptMessages)
+		);
+	}
+
 	private handleOptionalCommand(entry: MessageEntry | undefined, id: number, reader: BitBuffer, size: number) {
 		const wantsMessage = entry !== undefined && this.isMessageEnabled(entry.name, entry.id);
 		const wantsRaw = this.rawListener;
@@ -941,9 +972,27 @@ export class ParseSession {
 		// emitted later from a queue. A shared scratch buffer would be overwritten by
 		// the next message before the user's listener runs. Gated above, so this only
 		// allocates for messages somebody asked for.
-		const msgContent = new Uint8Array(size);
+		const msgContent =
+			id === SVC_Messages.svc_UserCmds && !wantsRaw && !this.parser.listenerCount('svc_UserCmds')
+				? this.allocateCommands(size)
+				: new Uint8Array(size);
 		reader.readBytes(msgContent);
 		this.emitOptionalMessage(entry, id, msgContent, wantsDecryption);
+	}
+
+	/**
+	 * Storage for one svc_UserCmds message that only reaches listeners as `usercommand`. There is one
+	 * per packet and an ArrayBuffer costs more than decoding it, so many share a block. A block is
+	 * never written twice: `deltaData` keeps pointing into it.
+	 */
+	private allocateCommands(size: number): Uint8Array {
+		if (this.commandBlockUsed + size > this.commandBlock.length) {
+			this.commandBlock = new Uint8Array(Math.max(size, COMMAND_BLOCK_BYTES));
+			this.commandBlockUsed = 0;
+		}
+		const start = this.commandBlockUsed;
+		this.commandBlockUsed += size;
+		return this.commandBlock.subarray(start, start + size);
 	}
 
 	private emitOptionalMessage(entry: MessageEntry | undefined, id: number, msgContent: Uint8Array, decrypt = false) {
@@ -951,7 +1000,8 @@ export class ParseSession {
 			this.enqueueEvent('anymessage', { name: entry?.name, id, bytes: msgContent });
 		}
 		if (entry && (this.isMessageEnabled(entry.name, id) || decrypt)) {
-			const decoded = entry.class.decode(msgContent);
+			this.optionalReader.setTo(msgContent);
+			const decoded = entry.class.decode(this.optionalReader);
 			if ((this.parser?.listenerCount(entry.name) ?? 0) > 0) {
 				this.enqueueEvent(entry.name as 'debug', decoded as never);
 			}
@@ -991,6 +1041,7 @@ export class ParseSession {
 		if (epoch === this._enabledEpoch) return;
 		this._enabledEpoch = epoch;
 		this._enabledCache.fill(0);
+		this._messageActions.fill(0);
 		this.rawListener = (this.parser?.listenerCount('anymessage') ?? 0) > 0;
 		const userCommandsEnabled =
 			(this.parser?.listenerCount('usercommand') ?? 0) > 0 && this.settings?.svc_UserCmds !== false;
@@ -1124,22 +1175,72 @@ export class ParseSession {
 		return reader.readBytesToSlice(this.packetBuffer, size);
 	}
 
+	private parseEntityMessage(data: Uint8Array, bit: number, size: number): void {
+		const parser = this.entityParser;
+		if (!parser) return;
+		if (!this.restoringFullPacket && parser.parseEntityMessage(data, bit, size, this.baselines)) return;
+		// Snapshot validation, or a message the WASM decoder leaves to JS.
+		this.cachedBitBuffer.seek(bit);
+		this.binaryR2.setTo(this.readPacketBytes(this.cachedBitBuffer, size));
+		const message = CSVCMsg_PacketEntities.decode(this.binaryR2);
+		const independent = parser.parseEntityPacket(message, this.baselines, this.restoringFullPacket);
+		if (this.restoringFullPacket) {
+			this.fullPacketEntitySeen = true;
+			this.fullPacketIndependent &&= independent;
+		}
+	}
+
 	private parsePacket(packet: CDemoPacket): void {
 		if (!packet.data) return;
 
 		this.refreshSubscriptions();
 
-		const reader = this.cachedBitBuffer.setTo(packet.data);
+		const data = packet.data;
+		const reader = this.cachedBitBuffer.setTo(data);
+		const actions = this._messageActions;
+		// Bit cursor over the packet. Most messages are skipped, and a skip only moves this number.
+		let position = 0;
+		const end = data.length * 8;
 		const gameEventQueue = this.gameEventQueue;
-		const packetEntitiesQueue = this.packetEntitiesQueue;
-		let entityOffset = 0;
+		const entityMessages = this.entityMessages;
 
 		try {
-			while (reader.RemainingBits > 8) {
-				const cmd = reader.readUbitVar();
-				const size = reader.ReadUVarInt32();
+			while (end - position > 8) {
+				let cmd: number;
+				let size: number;
+				const at = position >>> 3;
+				const shift = position & 7;
+				let header = 0;
+				if (at + 5 <= data.length)
+					header =
+						((data[at]! | (data[at + 1]! << 8) | (data[at + 2]! << 16) | (data[at + 3]! << 24)) >>> shift) |
+						(shift === 0 ? 0 : data[at + 4]! << (32 - shift));
+				// Ids below 4096 and sizes below 16384 fit one 32-bit window; the reader takes the rest.
+				const idBits = 6 + ((header >>> 2) & 12);
+				const sizeBits = header >>> idBits;
+				if (header !== 0 && idBits !== 18 && (sizeBits & 0x8080) !== 0x8080) {
+					cmd = (header & 15) | (((header & ((1 << idBits) - 1)) >>> 6) << 4);
+					const long = (sizeBits & 0x80) !== 0;
+					size = long ? (sizeBits & 0x7f) | ((sizeBits >>> 1) & 0x3f80) : sizeBits & 0x7f;
+					position += idBits + (long ? 16 : 8);
+				} else {
+					reader.seek(position);
+					cmd = reader.readUbitVar();
+					size = reader.ReadUVarInt32();
+					position = end - reader.RemainingBits;
+				}
 				// Validate before any allocation, including optional messages and scratch growth.
-				if (size > reader.RemainingBytes) throw new RangeError('Truncated packet message');
+				if (size > (end - position) >>> 3) throw new RangeError('Truncated packet message');
+				const start = position;
+				position += size * 8;
+				const action = actions[cmd];
+				if (action === MESSAGE_SKIP) continue;
+				if (action === 0 && !this.needsMessage(cmd)) {
+					actions[cmd] = MESSAGE_SKIP;
+					continue;
+				}
+				actions[cmd] = MESSAGE_HANDLE;
+				reader.seek(start);
 				const command = messageById[cmd];
 
 				if (!command || !command.core) {
@@ -1154,22 +1255,8 @@ export class ParseSession {
 							reader.skipBytesBetter(size);
 							continue;
 						}
-						if (entityOffset + size > this.entityBuffer.length) {
-							// Earlier messages keep their old segment alive until the packet drains.
-							this.entityBuffer = new Uint8Array(
-								Math.max(size, this.entityBuffer.length * 2, 128 * 1024)
-							);
-							entityOffset = 0;
-						}
-						const msgContent = this.entityBuffer.subarray(entityOffset, entityOffset + size);
-						entityOffset += size;
-						reader.readBytes(msgContent);
-						// The pipeline worker decodes the message itself.
-						if (this.pipeline) this.pipelinePackets.push(msgContent);
-						else {
-							this.binaryR2.setTo(msgContent);
-							packetEntitiesQueue.push(CSVCMsg_PacketEntities.decode(this.binaryR2));
-						}
+						// Applied after the packet's string tables, from where the message lies.
+						entityMessages.push(start, size);
 						break;
 					}
 					case SVC_Messages.svc_ServerInfo: {
@@ -1248,35 +1335,24 @@ export class ParseSession {
 				}
 			}
 
-			if (this.pipelinePackets.length > 0) {
-				// Same point as a sequential parse applies them: after the packet's string tables.
-				const pipeline = this.pipeline!;
-				if (this.baselinesDirty) {
-					pipeline.setBaselines(this.baselines);
-					this.baselinesDirty = false;
-				}
-				for (const message of this.pipelinePackets)
-					this.enqueueEvent(ENTITY_JOB as 'debug', pipeline.addPacket(message) as never);
-				this.pipelinePackets.length = 0;
+			// Same point for the pipeline: after the packet's string tables.
+			const pipeline = this.entityParser && this.pipeline;
+			if (pipeline && this.baselinesDirty && entityMessages.length > 0) {
+				pipeline.setBaselines(this.baselines);
+				this.baselinesDirty = false;
 			}
-			for (const queueElement of packetEntitiesQueue) {
-				const independent = this.entityParser?.parseEntityPacket(
-					queueElement,
-					this.baselines,
-					this.restoringFullPacket
-				);
-				if (this.restoringFullPacket) {
-					this.fullPacketEntitySeen = true;
-					this.fullPacketIndependent &&= independent === true;
-				}
+			for (let i = 0; i < entityMessages.length; i += 2) {
+				const bit = entityMessages[i]!;
+				const size = entityMessages[i + 1]!;
+				if (pipeline) this.enqueueEvent(ENTITY_JOB as 'debug', pipeline.addPacket(data, bit, size) as never);
+				else this.parseEntityMessage(data, bit, size);
 			}
 			for (const event of gameEventQueue) {
 				this.enqueueEvent('gameevent', event);
 			}
 		} finally {
-			packetEntitiesQueue.length = 0;
+			entityMessages.length = 0;
 			gameEventQueue.length = 0;
-			this.pipelinePackets.length = 0;
 		}
 	}
 }

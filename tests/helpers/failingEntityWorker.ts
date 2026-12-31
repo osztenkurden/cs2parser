@@ -9,14 +9,13 @@ const scope = globalThis as unknown as {
 	postMessage(message: unknown, transfer: Transferable[]): void;
 };
 
-scope.onmessage = ({ data: { ops, bytes } }) => {
-	const failing = ops.some(op => op.type === 'packet');
+scope.onmessage = ({ data: { packets: messages, bytes } }) => {
+	const failing = messages.length > 0;
 	const records = {
-		count: 0,
 		ints: new Int32Array(0),
 		floats: new Float64Array(0),
 		bytes: new Uint8Array(0),
-		numbers: new Float64Array(0),
+		log: new Uint32Array(0),
 		jobEnds: [],
 		...(failing ? { error: { job: 0, value: new Error('simulated entity decode failure') } } : {})
 	};

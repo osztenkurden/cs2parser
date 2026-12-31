@@ -488,6 +488,8 @@ export class HttpBroadcastReader {
 	}
 
 	private _unhookListeners(): void {
+		// Entities outlive the broadcast; their unread vectors must not keep the decoder with them.
+		this.session?.closePipeline();
 		this.session = null;
 		try {
 			this.parser.off('tickstart', this._onTickStart);

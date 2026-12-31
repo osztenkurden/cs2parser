@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { EntityWasm } from '../../src/parser/entities/entityWasm.js';
-import { EntityParser, type FieldPlan } from '../../src/parser/entities/entityParser.js';
+import { emptyPlan, EntityParser, type FieldPlan } from '../../src/parser/entities/entityParser.js';
 import {
 	constructorFieldHelper,
 	Decoders,
@@ -24,15 +24,10 @@ const bits = (...parts: [number, number][]): Uint8Array => {
 const packet = (data: Uint8Array, entries = 1) =>
 	({ entity_data: data, updated_entries: entries }) as CSVCMsg_PacketEntities;
 const leaf = (decoder: Decoder): FieldPlan => ({
-	lifecycle: false,
+	...emptyPlan('path'),
 	meta: { name: 'value' },
 	decoder,
-	propId: 0,
-	isResize: false,
-	indexDepth: -1,
-	children: null,
-	element: null,
-	pathError: 'path'
+	propId: 0
 });
 
 test('entity WASM has no host imports', () => {
@@ -40,7 +35,7 @@ test('entity WASM has no host imports', () => {
 	expect(WebAssembly.Module.imports(module)).toEqual([]);
 });
 
-test('lifecycle, unsupported decoders, truncation and capacity limits request JS fallback', () => {
+test('unprepared classes, unsupported decoders, truncation and capacity limits request JS fallback', () => {
 	for (const decoder of [Decoders.CTransformDecoder, 999, 0]) {
 		const wasm = new EntityWasm(() => [leaf(decoder)]);
 		wasm.setEntity(0, 0);
@@ -54,9 +49,21 @@ test('lifecycle, unsupported decoders, truncation and capacity limits request JS
 	for (const count of [-1, 1.5, 2 ** 32, NaN, Infinity]) expect(wasm.decode(packet(valid, count))).toBeLessThan(0);
 	expect(wasm.decode({ ...packet(valid), has_pvs_vis_bits_deprecated: -1 })).toBe(1);
 	expect(wasm.decode({ ...packet(bits([0, 8], [1, 2])), has_pvs_vis_bits_deprecated: 1 })).toBe(0);
-	for (const control of [1, 2, 3]) expect(wasm.decode(packet(bits([0, 6], [control, 2])))).toBeLessThan(0);
+	expect(wasm.decode(packet(bits([0, 6], [1, 2])))).toBe(0);
+	expect(wasm.changedEntities).toBe(false);
+	// A create whose class cannot be prepared (class ids are 10 bits here, past the table), or cut short.
+	const wide = new EntityWasm(() => [leaf(Decoders.NoscaleDecoder)], 11);
+	expect(wide.decode(packet(bits([0, 6], [2, 2], [1024, 11], [0, 17], [0, 8], [2, 2])))).toBeLessThan(0);
+	expect(wide.enabled).toBe(true);
+	expect(wide.decode(packet(bits([0, 6], [2, 2], [3, 11])))).toBeLessThan(0);
 	expect(wasm.decode(packet(valid.subarray(0, -1)))).toBeLessThan(0);
 	expect(wasm.decode(packet(new Uint8Array(1048577)))).toBeLessThan(0);
+	// A failed packet leaves the entity table as it was: the delete before the cut is undone.
+	expect(wasm.decode(packet(bits([0, 6], [3, 2]), 2))).toBeLessThan(0);
+	expect(wasm.decode(packet(valid))).toBe(1);
+	expect(wasm.decode(packet(bits([0, 6], [3, 2])))).toBe(1);
+	expect(wasm.changedEntities).toBe(true);
+	expect(wasm.decode(packet(valid))).toBeLessThan(0);
 	wasm.setEntity(0, 1024);
 	expect(wasm.enabled).toBe(false);
 	expect(wasm.decode(packet(valid))).toBeLessThan(0);

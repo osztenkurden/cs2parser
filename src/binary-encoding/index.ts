@@ -12,12 +12,25 @@ type ReaderState = {
 };
 
 export class BinaryReaderEditable extends BinaryReader {
+	/** Created by the first fixed-width field: most messages have none, and a DataView costs more than a small message. */
+	private lazyView: DataView | undefined;
+
 	setTo(buf: Uint8Array) {
-		const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
 		const state = this as unknown as ReaderState;
 		state.buf = buf;
 		state.len = buf.length;
 		state.pos = 0;
-		state.view = view;
+		this.lazyView = undefined;
+	}
+
+	static {
+		// Protobuf's constructor assigns `view`, so the accessor has to be in place before it runs.
+		Object.defineProperty(this.prototype, 'view', {
+			get(this: BinaryReaderEditable) {
+				const { buf } = this as unknown as ReaderState;
+				return (this.lazyView ??= new DataView(buf.buffer, buf.byteOffset, buf.byteLength));
+			},
+			set() {}
+		});
 	}
 }

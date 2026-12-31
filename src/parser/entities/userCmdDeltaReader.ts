@@ -1,25 +1,23 @@
 /** Runtime primitives shared by the generated delta message readers. */
 export class DeltaFormatError extends Error {}
 export type DeltaObject = Record<string, unknown>;
-export type ListUpdates = Record<string, Uint8Array[]>;
-export const RESET_LIST = Uint8Array.of(7);
+/** First byte of a list operation that empties the list. */
+export const RESET_LIST = -1;
 
-export const cloneMessage = (value: unknown): DeltaObject =>
-	value !== null && typeof value === 'object' && !Array.isArray(value) && !ArrayBuffer.isView(value)
-		? { ...value }
-		: {};
+/**
+ * Whether there is a baseline to copy. The generated readers spread it themselves: V8 copies an
+ * object quickly only where one expression sees few shapes, and a shared helper would see them all.
+ */
+export const isMessage = (value: unknown): value is DeltaObject =>
+	value !== null && typeof value === 'object' && !Array.isArray(value) && !ArrayBuffer.isView(value);
 
-export const appendList = (lists: ListUpdates | undefined, path: string, bytes: Uint8Array): void => {
-	if (!lists) throw new DeltaFormatError('nested replacement lists are unsupported');
-	(lists[path] ??= []).push(bytes);
-};
-
+const floatBits = new Uint32Array(1);
+const floatValue = new Float32Array(floatBits.buffer);
 const strings = new TextDecoder('utf-8');
 
 export class DeltaReader {
 	pos = 0;
 	private high = 0;
-	private view?: DataView;
 	constructor(readonly data: Uint8Array) {}
 
 	key(end: number): number {
@@ -73,10 +71,10 @@ export class DeltaReader {
 	}
 	float(end: number): number {
 		if (end - this.pos < 4) throw new DeltaFormatError('truncated float');
-		this.view ??= new DataView(this.data.buffer, this.data.byteOffset, this.data.byteLength);
-		const value = this.view.getFloat32(this.pos, true);
-		this.pos += 4;
-		return value;
+		const { data, pos } = this;
+		floatBits[0] = data[pos]! | (data[pos + 1]! << 8) | (data[pos + 2]! << 16) | (data[pos + 3]! << 24);
+		this.pos = pos + 4;
+		return floatValue[0]!;
 	}
 	messageEnd(end: number): number {
 		const length = this.key(end);
@@ -121,7 +119,8 @@ export class DeltaReader {
 const EMPTY_ELEMENT = new Uint8Array(0);
 
 /**
- * Apply a repeated-field delta. Each payload is a sequence of index operations:
+ * Apply a repeated-field delta. Each payload, given as its first byte and end in the reader's data
+ * (or RESET_LIST for an emptied list), is a sequence of index operations:
  * `(n << 3) | 7` sets the length to `n` (dropping the tail, or appending empty
  * elements), and `(i << 3) | 2` carries a delta for element `i`, merged into the
  * element currently at that index. The baseline is the previous command's list,
@@ -130,23 +129,22 @@ const EMPTY_ELEMENT = new Uint8Array(0);
  * commands confirm this; it is also how demoinfocs-golang and demofile-net decode it.
  */
 export function decodeReplacementList<T>(
-	payloads: Uint8Array[],
-	decode: (
-		reader: DeltaReader,
-		end: number,
-		baseline?: unknown,
-		lists?: ListUpdates,
-		path?: string,
-		fresh?: boolean
-	) => DeltaObject,
+	reader: DeltaReader,
+	payloads: readonly number[],
+	decode: (reader: DeltaReader, end: number, baseline: unknown, lists: undefined, fresh: boolean) => DeltaObject,
 	baseline: readonly T[]
 ): T[] {
 	// null marks an element appended empty by a length operation; undefined is a gap.
 	const items: (T | null | undefined)[] = [...baseline];
-	for (const payload of payloads) {
-		const reader = new DeltaReader(payload);
-		while (reader.pos < payload.length) {
-			const tag = reader.key(payload.length);
+	for (let i = 0; i < payloads.length; i += 2) {
+		if (payloads[i] === RESET_LIST) {
+			items.length = 0;
+			continue;
+		}
+		reader.pos = payloads[i]!;
+		const payloadEnd = payloads[i + 1]!;
+		while (reader.pos < payloadEnd) {
+			const tag = reader.key(payloadEnd);
 			const index = tag >>> 3;
 			if ((tag & 7) === 7) {
 				if (index > 4096) throw new DeltaFormatError('repeated field length out of range');
@@ -155,10 +153,10 @@ export function decodeReplacementList<T>(
 			} else {
 				reader.wire(tag, 2);
 				if (index >= 4096) throw new DeltaFormatError('repeated element index out of range');
-				const end = reader.messageEnd(payload.length);
+				const end = reader.messageEnd(payloadEnd);
 				const previous = items[index] ?? undefined;
 				// The generated readers copy the baseline element, so the previous command keeps its own.
-				items[index] = decode(reader, end, previous, undefined, '', previous === undefined) as T;
+				items[index] = decode(reader, end, previous, undefined, previous === undefined) as T;
 			}
 		}
 	}
@@ -166,7 +164,7 @@ export function decodeReplacementList<T>(
 		const item = items[i];
 		// An element past the end without a length operation leaves a gap that no rule fills.
 		if (item === undefined) throw new DeltaFormatError('repeated element was never provided');
-		if (item === null) items[i] = decode(new DeltaReader(EMPTY_ELEMENT), 0, undefined, undefined, '', true) as T;
+		if (item === null) items[i] = decode(new DeltaReader(EMPTY_ELEMENT), 0, undefined, undefined, true) as T;
 	}
 	return items as T[];
 }

@@ -46,6 +46,18 @@ export class BitBuffer {
 		return this;
 	}
 
+	/** Move to an absolute bit of the current input. */
+	seek(bit: number): this {
+		this._byteOffset = bit >>> 3;
+		this.FetchNext();
+		const used = bit & 7;
+		if (used !== 0) {
+			this._bitsAvail -= used;
+			this._buf = (this._buf >>> used) | 0;
+		}
+		return this;
+	}
+
 	public readString() {
 		let scratch = BitBuffer._stringScratch;
 		let len = 0;
@@ -63,7 +75,7 @@ export class BitBuffer {
 	}
 
 	public get RemainingBytes() {
-		return this._pointer.length - this._byteOffset + Math.floor(this._bitsAvail / 8);
+		return this._pointer.length - this._byteOffset + (this._bitsAvail >> 3);
 	}
 
 	public get RemainingBits() {
@@ -146,7 +158,7 @@ export class BitBuffer {
 		if (this._bitsAvail >= numBits) {
 			this._bitsAvail -= numBits;
 			if (this._bitsAvail !== 0) {
-				this._buf >>>= numBits;
+				this._buf = (this._buf >>> numBits) | 0;
 			} else {
 				this.FetchNext();
 			}
@@ -160,7 +172,7 @@ export class BitBuffer {
 			const ret = this._buf & MASK[numBits]!;
 			this._bitsAvail -= numBits;
 			if (this._bitsAvail !== 0) {
-				this._buf >>>= numBits;
+				this._buf = (this._buf >>> numBits) | 0;
 			} else {
 				this.FetchNext();
 			}
@@ -181,7 +193,7 @@ export class BitBuffer {
 
 		ret |= (this._buf & MASK[numBits]!) << savedBitsAvail;
 		this._bitsAvail = nextChunkBits - numBits;
-		this._buf >>>= numBits;
+		this._buf = (this._buf >>> numBits) | 0;
 
 		return ret >>> 0;
 	}
@@ -190,7 +202,7 @@ export class BitBuffer {
 		const ret = this._buf & 1;
 		this._bitsAvail--;
 		if (this._bitsAvail !== 0) {
-			this._buf >>>= 1;
+			this._buf = (this._buf >>> 1) | 0;
 		} else {
 			this.FetchNext();
 		}
@@ -223,7 +235,8 @@ export class BitBuffer {
 			}
 			this._byteOffset = this._pointer.length;
 		} else {
-			this._buf = this._pointerView.getUint32(this._pointer.byteOffset + this._byteOffset, true);
+			// Signed on purpose: V8 stores int32 fields inline but boxes every uint32 above 2^31.
+			this._buf = this._pointerView.getInt32(this._pointer.byteOffset + this._byteOffset, true);
 			this._byteOffset += 4;
 		}
 	}
@@ -247,7 +260,7 @@ export class BitBuffer {
 		// Phase 1: drain whole bytes from current bit buffer
 		while (this._bitsAvail >= 8 && written < size) {
 			out[written++] = this._buf & 0xff;
-			this._buf >>>= 8;
+			this._buf = (this._buf >>> 8) | 0;
 			this._bitsAvail -= 8;
 		}
 
@@ -305,7 +318,7 @@ export class BitBuffer {
 			// Skip entirely within current buffer
 			this._bitsAvail -= bitsToSkip;
 			if (this._bitsAvail !== 0) {
-				this._buf >>>= bitsToSkip;
+				this._buf = (this._buf >>> bitsToSkip) | 0;
 			} else {
 				this.FetchNext();
 			}
@@ -323,7 +336,7 @@ export class BitBuffer {
 
 		if (bitsIntoChunk > 0) {
 			this._bitsAvail -= bitsIntoChunk;
-			this._buf >>>= bitsIntoChunk;
+			this._buf = (this._buf >>> bitsIntoChunk) | 0;
 		}
 	};
 
@@ -349,7 +362,7 @@ export class BitBuffer {
 			if ((b0 & 0x80) === 0) {
 				this._bitsAvail -= 8;
 				if (this._bitsAvail !== 0) {
-					this._buf >>>= 8;
+					this._buf = (this._buf >>> 8) | 0;
 				} else {
 					this.FetchNext();
 				}
@@ -361,7 +374,7 @@ export class BitBuffer {
 				if ((b1 & 0x80) === 0) {
 					this._bitsAvail -= 16;
 					if (this._bitsAvail !== 0) {
-						this._buf >>>= 16;
+						this._buf = (this._buf >>> 16) | 0;
 					} else {
 						this.FetchNext();
 					}

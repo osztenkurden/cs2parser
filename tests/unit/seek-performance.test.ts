@@ -20,6 +20,8 @@ test.each(['discovery', 'reconstruction'])(
 		let clockCalls = 0;
 		const clock = spyOn(performance, 'now').mockImplementation(() => {
 			clockCalls++;
+			// Let real time pass too: the yield itself no longer waits for the timer to become due.
+			Bun.sleepSync(2);
 			return (now += 4);
 		});
 		const abort = new AbortController();

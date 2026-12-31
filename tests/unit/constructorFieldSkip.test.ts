@@ -8,7 +8,7 @@ import {
 import { getQuantalizedFloat } from '../../src/parser/entities/quantizedFloat.js';
 import { BitBuffer } from '../../src/parser/ubitreader.js';
 import { EntityWasm } from '../../src/parser/entities/entityWasm.js';
-import type { FieldPlan } from '../../src/parser/entities/entityParser.js';
+import { emptyPlan, type FieldPlan } from '../../src/parser/entities/entityParser.js';
 import type { CSVCMsg_PacketEntities } from '../../src/ts-proto/netmessages.js';
 
 class BitWriter {
@@ -241,7 +241,7 @@ for (const bitcount of [1, 8, 16, 31, 32]) {
 let packetDecoder: EntityWasm | undefined;
 const packetPlans = (classId: number): FieldPlan[] => [
 	{
-		lifecycle: false,
+		...emptyPlan('path'),
 		meta: classId < cases.length ? { name: 'value' } : undefined,
 		decoder:
 			classId < cases.length
@@ -250,19 +250,12 @@ const packetPlans = (classId: number): FieldPlan[] => [
 						type: 0,
 						decoder: { ...getQuantalizedFloat(1, 0, 0, 1), bit_count: classId - cases.length }
 					},
-		propId: 0,
-		isResize: false,
-		indexDepth: -1,
-		children: null,
-		element: null,
-		pathError: 'path'
+		propId: 0
 	}
 ];
 
 /** Decoders without a WASM kind: packets that use them must fall back to JS, never decode in WASM. */
-const jsOnly = (decoder: Decoder) =>
-	decoder === Decoders.PolymorphicPointerDecoder ||
-	(typeof decoder === 'object' && decoder.type === DecoderTypes.Vector);
+const jsOnly = (decoder: Decoder) => typeof decoder === 'object' && decoder.type === DecoderTypes.Vector;
 
 describe('packet-batched WASM value parity', () => {
 	test.each(cases)('%s matches JS values and cursors at every bit offset', (name, decoder, encode) => {
@@ -289,7 +282,10 @@ describe('packet-batched WASM value parity', () => {
 				continue;
 			}
 			expect(count).toBe(1);
-			expect(packetDecoder.value(0)).toEqual(expected);
+			// An active-type record is not a property value; it carries the variant as a number.
+			const result =
+				decoder === Decoders.PolymorphicPointerDecoder ? packetDecoder.values[4] : packetDecoder.value(0);
+			expect(result as unknown).toEqual(expected);
 			expect(packetDecoder.consumedBits).toBe(end);
 			expect(reference.RemainingBits).toBe(bytes.length * 8 - end);
 		}

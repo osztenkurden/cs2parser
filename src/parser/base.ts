@@ -1,3 +1,4 @@
+import { yieldToEventLoop } from './yield.js';
 import { TypedEventEmitter, type EmitterMetaEvents } from './descriptors/typedEmitter.js';
 import type { SnappyDecoder } from '../compression/types.js';
 import type { CDemoFileHeader } from '../ts-proto/demo.js';
@@ -288,7 +289,7 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 				await session.advance(() => this._pauseRequest !== undefined);
 				if (performance.now() - lastYield >= 16) {
 					this.emit('progress', session.position);
-					await new Promise<void>(resolve => setTimeout(resolve, 0));
+					await yieldToEventLoop();
 					lastYield = performance.now();
 				}
 			}

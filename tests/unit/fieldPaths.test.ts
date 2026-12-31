@@ -3,7 +3,7 @@ import { BitBuffer } from '../../src/parser/ubitreader.js';
 import { parsePaths } from '../../src/parser/entities/fieldPaths.js';
 import { doOp, type FieldPath } from '../../src/parser/entities/fieldPathOps.js';
 import { EntityWasm } from '../../src/parser/entities/entityWasm.js';
-import type { FieldPlan } from '../../src/parser/entities/entityParser.js';
+import { emptyPlan, type FieldPlan } from '../../src/parser/entities/entityParser.js';
 import { Decoders } from '../../src/parser/entities/constructorFields.js';
 import type { CSVCMsg_PacketEntities } from '../../src/ts-proto/netmessages.js';
 
@@ -85,19 +85,7 @@ describe('field-path Huffman decoding', () => {
 				let children = roots;
 				for (let depth = 0; depth <= fp.last; depth++) {
 					const slot = fp.path[depth]!;
-					const node: FieldPlan =
-						children[slot] ??
-						(children[slot] = {
-							lifecycle: false,
-							meta: undefined,
-							propId: -1,
-							decoder: Decoders.UnsignedDecoder,
-							isResize: false,
-							indexDepth: -1,
-							children: [],
-							element: null,
-							pathError: 'path'
-						});
+					const node: FieldPlan = children[slot] ?? (children[slot] = { ...emptyPlan('path'), children: [] });
 					if (depth === fp.last) {
 						node.meta = { name: `value${id}` };
 						node.propId = id;

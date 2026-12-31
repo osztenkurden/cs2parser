@@ -152,7 +152,7 @@ Gameplay classes are always stored, so a selection cannot break player, team, ro
 
 ### Entity Pipeline
 
-`pipeline: true` decodes entity data on a [Web Worker](https://developer.mozilla.org/docs/Web/API/Worker) while the main thread keeps reading the demo, then applies the results in order. Events, entity state and their order are the same as a sequential parse; on a full match with `EntityMode.GAMEPLAY` it saves roughly 5-10%. It is off by default and has no effect with `EntityMode.NONE` or HTTP broadcasts.
+`pipeline: true` decodes entity data on a [Web Worker](https://developer.mozilla.org/docs/Web/API/Worker) while the main thread keeps reading the demo, then applies the results in order. Events, entity state and their order are the same as a sequential parse; on a full match with `EntityMode.GAMEPLAY` it saves roughly 10-25%, more on longer demos. It is off by default and has no effect with `EntityMode.NONE` or HTTP broadcasts.
 
 ```ts
 const parser = new DemoReader({

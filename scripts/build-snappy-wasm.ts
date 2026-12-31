@@ -32,6 +32,7 @@ if (process.argv.includes('--check')) {
 				'-Wl,--export=snappy_uncompress',
 				'-Wl,--export=__heap_base',
 				'-Wl,--export-memory',
+				'-Wl,--initial-memory=1048576', // Growing detaches the buffer, which slows every typed array access in V8.
 				'-Wl,--strip-all',
 				source,
 				'-o',

@@ -23,7 +23,10 @@ const setup = (onEntity: (message: CSVCMsg_PacketEntities, baselines: Uint8Array
 		reader as unknown as BaseDemoReader
 	);
 	// Isolate packet storage/order from the already separately tested field decoder.
-	Object.assign(session, { entityParser: { parseEntityPacket: onEntity }, baselines: [Uint8Array.of(42)] });
+	Object.assign(session, {
+		entityParser: { parseEntityMessage: () => false, parseEntityPacket: onEntity },
+		baselines: [Uint8Array.of(42)]
+	});
 	const send = (messages: { id: number; body: Uint8Array }[]) =>
 		session.pushBroadcastFragment(
 			buildFragment([{ cmd: EDemoCommands.DEM_Packet, tick: 1, payload: networkPacket(messages) }]),
@@ -176,7 +179,7 @@ test('tiny packets advertising huge messages reject before any body allocation o
 					)
 				).toThrow('Truncated packet message');
 				expect(Reflect.get(session, 'packetBuffer').length).toBe(0);
-				expect(Reflect.get(session, 'entityBuffer').length).toBe(0);
+				expect(Reflect.get(session, 'entityMessages')).toEqual([]);
 			}
 		}
 	}

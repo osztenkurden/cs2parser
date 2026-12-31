@@ -141,6 +141,8 @@ function pawnHp(props: EntityProperties<'CCSPlayerPawn'>) {
 const slot: AnyEntity | undefined = parser.entities[0];
 ```
 
+Growable byte arrays, such as animation data, are copied out of the decoder the first time they are read. Until then `console.log(properties)` prints them as `[Getter]`; reading, spreading and `structuredClone` give the bytes.
+
 ### Custom helper classes
 
 If you need a helper for an entity class that isn't already wrapped (e.g. a weapon
