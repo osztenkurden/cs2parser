@@ -14,7 +14,7 @@ export const CORE_HANDLED = {
 	svc_CreateStringTable: 'createstringtable',
 	svc_UpdateStringTable: 'updatestringtable',
 	svc_ClearAllStringTables: 'clearallstringtables',
-	svc_PacketEntities: 'entitycreated / entityupdated / entitydeleted',
+	svc_PacketEntities: 'entitycreated / entitydeleted',
 	GE_Source1LegacyGameEventList: 'gameeventlist',
 	GE_Source1LegacyGameEvent: 'gameevent'
 } as const satisfies Partial<Record<NetMessageName, string>>;

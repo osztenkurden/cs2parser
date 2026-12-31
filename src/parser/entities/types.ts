@@ -117,6 +117,10 @@ export interface OutputEvents extends OnDemandEvents, DemoFrameEvents {
 	cancel: never;
 	debug: string;
 	entitycreated: [entityId: number, classId: number, entityType: EntityTypeEnum, className: string, serial?: number];
+	/**
+	 * @deprecated Never emitted: every entity mode writes updates straight to `parser.entities`.
+	 * Read the properties you follow in a `tickend` listener instead.
+	 */
 	entityupdated: {
 		entityId: number;
 		value: any;

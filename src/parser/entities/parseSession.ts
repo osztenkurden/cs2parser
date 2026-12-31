@@ -501,13 +501,18 @@ export class ParseSession {
 				let tick = rawTick + tickOffset;
 				if (tick < 0) tick = -1;
 
-				if (this.currentTick !== tick) {
+				const commandType = command & ~EDemoCommands.DEM_IsCompressed;
+				// Servers stamp the spawn groups that open the first delta with the fragment's last
+				// tick, ahead of its packets, so they must not move the tick.
+				if (this.currentTick !== tick && commandType !== EDemoCommands.DEM_SpawnGroups) {
 					if (this.currentTick !== -1) this.enqueueEvent('tickend', this.currentTick);
 					this.currentTick = tick;
 					this.enqueueEvent('tickstart', this.currentTick);
+					// Tick observers must run before the next command mutates direct entity state.
+					this.flush();
+					if (this.parser.hasEnded) break;
 				}
 
-				const commandType = command & ~EDemoCommands.DEM_IsCompressed;
 				const isCompressed = (command & EDemoCommands.DEM_IsCompressed) !== 0;
 				const decoder = decoders[commandType as keyof typeof decoders];
 

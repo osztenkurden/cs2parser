@@ -45,6 +45,27 @@ describe('ParseSession.pushBroadcastFragment', () => {
 		]);
 	});
 
+	test('spawn groups stamped with the last tick of the fragment do not move the tick', () => {
+		// A server's first delta: DEM_SpawnGroups with the fragment's last tick, then its packets.
+		const { session, events } = makeSession();
+		const command = (cmd: EDemoCommands, tick: number) => ({ cmd, tick, payload: new Uint8Array(0) });
+		session.pushBroadcastFragment(buildFragment([command(EDemoCommands.DEM_Packet, 560)]), 0);
+		session.pushBroadcastFragment(
+			buildFragment([
+				command(EDemoCommands.DEM_SpawnGroups, 752),
+				command(EDemoCommands.DEM_SpawnGroups, 752),
+				command(EDemoCommands.DEM_Packet, 560),
+				command(EDemoCommands.DEM_Packet, 561)
+			]),
+			0
+		);
+		expect(events.filter(e => e[0] === 'tickstart' || e[0] === 'tickend')).toEqual([
+			['tickstart', 560],
+			['tickend', 560],
+			['tickstart', 561]
+		]);
+	});
+
 	test('applies positive tickOffset', () => {
 		const { session, events } = makeSession();
 		const frag = buildFragment([{ cmd: EDemoCommands.DEM_SyncTick, tick: 50, payload: new Uint8Array(0) }]);

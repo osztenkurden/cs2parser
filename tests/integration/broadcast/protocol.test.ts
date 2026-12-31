@@ -250,7 +250,7 @@ describe('broadcast lifecycle safety', () => {
 		expect(parser.hasEnded).toBe(true);
 	});
 
-	test('fragment continue discards undelivered events without replaying them', async () => {
+	test('fragment continue keeps the tick boundary before the corrupt packet and replays nothing', async () => {
 		const parser = new DemoReader();
 		const ticks: number[] = [];
 		parser.on('tickstart', tick => ticks.push(tick));
@@ -272,7 +272,7 @@ describe('broadcast lifecycle safety', () => {
 		expect(await reader.start()).toEqual({ status: 'ready' });
 		expect(await reader.run()).toEqual({ status: 'complete' });
 		expect(failures).toBe(1);
-		expect(ticks).toEqual([]);
+		expect(ticks).toEqual([200]);
 	});
 
 	test.each(['complete', 'cancelled', 'timeout'] as const)('convenience wrapper returns %s', async status => {
@@ -796,7 +796,8 @@ describe('HttpBroadcastReader (protocol shape)', () => {
 			bytes: { '0/start': ok(new Uint8Array(0)), '5/full': ok(fragment), '5/delta': ok(endFrag()) }
 		});
 		await reader.parseHttpBroadcast('https://unused.invalid/', { fetcher });
-		expect(decodes).toBe(1);
+		// Cancelled in tickstart, before the packet of that tick is decoded.
+		expect(decodes).toBe(0);
 		expect(releases).toBe(1);
 		expect(ends).toHaveLength(1);
 		expect(ends[0]!.status).toBe('cancelled');

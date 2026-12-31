@@ -142,8 +142,9 @@ parser.on('clearallstringtables', () => {});
 // Entity lifecycle (any entity mode except NONE)
 // Once per entity lifetime: FullPacket snapshots that re-send a live entity (same class and
 // serial) rebuild its properties without a second entitycreated.
+// A new entity can take over a live slot: entitycreated then arrives with another serial and no
+// entitydeleted for the old entity, so treat it as the end of whatever held that entityId.
 parser.on('entitycreated', ([entityId, classId, entityType, className, serial]) => {});
-parser.on('entityupdated', ({ entityId, propId, value }) => {});
 parser.on('entitydeleted', entityId => {});
 
 // Raw game events (prefer parser.gameEvents for typed access)
@@ -154,5 +155,22 @@ parser.on('gameevent', event => {});
 parser.on('svc_UserCmds', cmd => {});
 parser.on('anymessage', ({ name, id, bytes }) => {});
 ```
+
+No event fires for property changes. Updates are written straight to `parser.entities`, so compare the properties you follow in a `tickend` listener:
+
+```ts
+const doorStates = new Map<number, unknown>();
+// Needs EntityMode.gameplayWith(['CPropDoorRotating']) or EntityMode.ALL
+parser.on('tickend', tick => {
+	for (const { entityId, properties } of parser.findEntities('CPropDoorRotating')) {
+		const state = properties['CPropDoorRotating.m_eDoorState'];
+		if (doorStates.get(entityId) === state) continue;
+		doorStates.set(entityId, state);
+		console.log(tick, entityId, state);
+	}
+});
+```
+
+The `entityupdated` event is deprecated: it is still in the types but is never emitted.
 
 See [Network messages](network-messages.md) for subscriptions, user commands, and raw message discovery.
