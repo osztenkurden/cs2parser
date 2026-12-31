@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.3](https://github.com/osztenkurden/cs2parser/compare/v3.1.2...v3.1.3) (2026-12-31)
+
+
+### Performance Improvements
+
+* parse demos about twice as fast ([6986622](https://github.com/osztenkurden/cs2parser/commit/6986622d5157d11e704b8cd6054cb8fbb9fbfdb4))
+
 ## [3.1.2](https://github.com/osztenkurden/cs2parser/compare/v3.1.1...v3.1.2) (2026-12-31)
 
 
