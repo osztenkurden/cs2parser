@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.2](https://github.com/osztenkurden/cs2parser/compare/v3.1.1...v3.1.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* deliver broadcast tick events before the next packet ([6825817](https://github.com/osztenkurden/cs2parser/commit/6825817212d1d4c8cf5bcea793acec3446614139))
+
 ## [3.1.1](https://github.com/osztenkurden/cs2parser/compare/v3.1.0...v3.1.1) (2026-12-08)
 
 
