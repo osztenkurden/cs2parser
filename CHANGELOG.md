@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.0](https://github.com/osztenkurden/cs2parser/compare/v3.1.3...v3.2.0) (2026-12-31)
+
+
+### Features
+
+* add a properties option that stores only the listed entity fields ([f5ebb6e](https://github.com/osztenkurden/cs2parser/commit/f5ebb6e9ec48fb6cbfecf48ec323ae8dfc2eedef))
+
 ## [3.1.3](https://github.com/osztenkurden/cs2parser/compare/v3.1.2...v3.1.3) (2026-12-31)
 
 
