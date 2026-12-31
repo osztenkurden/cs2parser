@@ -6,10 +6,9 @@
  * a segment is delivered only after the entity records of every packet before its end are applied,
  * and its entity events replace the placeholders queued where those packets were parsed.
  */
-import type { CDemoClassInfo } from '../../ts-proto/demo.js';
 import { applyEntityRecords, type RecordCursor, type RecordTarget } from './entityParser.js';
 import { recordBuffers, type EntityRecords } from './entityRecords.js';
-import type { WorkerBatch, WorkerOp, WorkerResult } from './entityWorker.js';
+import type { ClassInfoSetup, WorkerBatch, WorkerOp, WorkerResult } from './entityWorker.js';
 
 type QueueItem = [name: string, data: unknown];
 
@@ -85,8 +84,8 @@ export class EntityPipeline {
 	}
 
 	/** New class info (and so a new decoding state) for the packets that follow. */
-	setClassInfo(sendTables: Uint8Array, classInfo: CDemoClassInfo, onlyGameRules: boolean, storedClasses: string[]) {
-		this.ops.push({ type: 'classInfo', job: this.batchJobs, sendTables, classInfo, onlyGameRules, storedClasses });
+	setClassInfo(setup: ClassInfoSetup) {
+		this.ops.push({ type: 'classInfo', job: this.batchJobs, ...setup });
 	}
 
 	/** The instance baselines as they stand now apply to the packets that follow. */

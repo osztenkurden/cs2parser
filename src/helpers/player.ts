@@ -3,9 +3,13 @@ import type { CMsgPlayerInfo } from '../ts-proto/networkbasetypes.js';
 import type { PlayerPawn, Vector } from './playerPawn.js';
 import type { Team } from './team.js';
 import { EntityHelper, type HelperReader } from './entityHelper.js';
+import type { HelperEntities } from '../parser/readerTypes.js';
 import { entityIdFromHandle } from './entityHandle.js';
 
-export class Player extends EntityHelper<'CCSPlayerController'> {
+export class Player<E extends HelperEntities = HelperEntities> extends EntityHelper<
+	'CCSPlayerController',
+	E['CCSPlayerController']
+> {
 	private cachedSteamIdValue: bigint | undefined;
 	private cachedSteamId = '';
 
@@ -58,9 +62,9 @@ export class Player extends EntityHelper<'CCSPlayerController'> {
 		return this.prop('CCSPlayerController.m_iTeamNum') ?? 0;
 	}
 
-	get team(): Team | null {
+	get team(): Team<E> | null {
 		const num = this.teamNumber;
-		return this._parser.teams.find(t => t.teamNumber === num) ?? null;
+		return (this._parser.teams as Team<any>[]).find(t => t.teamNumber === num) ?? null;
 	}
 
 	// --- Pawn Link ---
@@ -70,10 +74,10 @@ export class Player extends EntityHelper<'CCSPlayerController'> {
 		return handle === undefined ? null : entityIdFromHandle(handle);
 	}
 
-	get pawn(): PlayerPawn | null {
+	get pawn(): PlayerPawn<E> | null {
 		const id = this.pawnEntityId;
 		if (id === null) return null;
-		return this._parser.getPawn(id);
+		return this._parser.getPawn(id) as PlayerPawn<any> | null;
 	}
 
 	/** Owned equipment snapshot from the last complete tick, or null until available. */

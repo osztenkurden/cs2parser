@@ -21,7 +21,11 @@ export type {
 	GameEventsWithoutPlayers,
 	HasPlayers,
 	HasRules,
-	ReaderStoring
+	HelperEntities,
+	ReaderStoring,
+	SelectedEntities,
+	SelectedEntity,
+	SelectedProperties
 } from './parser/readerTypes.js';
 export type { MetadataInput } from './parser/metadata.js';
 export { decodeEncryptionKey, extractPublicEncryptionKey } from './encryption/replayKeys.js';

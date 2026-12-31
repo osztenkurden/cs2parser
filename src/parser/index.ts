@@ -96,7 +96,9 @@ Object.defineProperty(NodeDemoReader, 'name', { value: 'DemoReader' });
 
 /** The server `DemoReader` constructor: its instance type follows the `entities` option. */
 export interface DemoReaderConstructor extends Omit<typeof NodeDemoReader, 'prototype'> {
-	new <const M extends EntityModeValue = NoneMode>(options?: ReaderOptions<M>): DemoReader<M>;
+	new <const M extends EntityModeValue = NoneMode, const P extends string = string>(
+		options?: ReaderOptions<M, P>
+	): DemoReader<M, P>;
 	readonly prototype: DemoReader<any>;
 }
 /**
@@ -104,8 +106,9 @@ export interface DemoReaderConstructor extends Omit<typeof NodeDemoReader, 'prot
  * rules) are hidden from the type. `DemoReader` without a mode, or `DemoReader<any>`, accepts any
  * reader and exposes only the mode-independent members.
  */
-export type DemoReader<M extends EntityModeValue = EntityModeValue> = ModeReader<
+export type DemoReader<M extends EntityModeValue = EntityModeValue, P extends string = string> = ModeReader<
 	InstanceType<typeof NodeDemoReader>,
-	M
+	M,
+	P
 >;
 export const DemoReader = NodeDemoReader as unknown as DemoReaderConstructor;

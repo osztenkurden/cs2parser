@@ -20,6 +20,7 @@ import { CreateFlag, FIRST_ELEMENT_STORE, RecordKind, type EntityRecords, type R
 import { type emit } from './types.js';
 import type { EntityClassFilter } from './entityMode.js';
 import { gameplayClassesFromPropNames } from './gameplayClasses.js';
+import type { PropertyFilter } from './propertyFilter.js';
 
 const NSERIALBITS = 17;
 
@@ -181,18 +182,22 @@ const setStore = (plan: FieldPlan) => {
 	else plan.store = meta.elementCtor ? Store.Typed : Store.Plain;
 };
 
-// Decode-only plan: values are still read to keep the bitstream in sync, but never stored.
-const stripPlan = (plan: FieldPlan | null) => {
+// Make every property the filter rejects decode-only: its values are still read to keep the
+// bitstream in sync, but never stored. A container goes as a whole, with its length.
+const filterPlan = (plan: FieldPlan | null, stores: PropertyFilter) => {
 	if (plan === null) return;
-	plan.meta = undefined;
-	plan.propId = -1;
-	plan.isResize = false;
-	plan.lifecycle = false;
-	plan.store = Store.None;
-	stripPlan(plan.element);
-	plan.children?.forEach(stripPlan);
-	plan.variants?.forEach(children => children.forEach(stripPlan));
+	if (plan.meta === undefined || !stores(plan.meta.containerKey ?? plan.meta.name)) {
+		plan.meta = undefined;
+		plan.propId = -1;
+		plan.isResize = false;
+		plan.lifecycle = false;
+		plan.store = Store.None;
+	}
+	filterPlan(plan.element, stores);
+	plan.children?.forEach(child => filterPlan(child, stores));
+	plan.variants?.forEach(children => children.forEach(child => filterPlan(child, stores)));
 };
+const NO_PROPERTIES: PropertyFilter = () => false;
 
 const GROWTH_FALLBACK = 32;
 
@@ -540,6 +545,8 @@ export class EntityParser {
 	 */
 	public classFilter: EntityClassFilter = 'all';
 	private classNames: ReadonlySet<string> | null = null;
+	/** Which properties stored classes keep; null keeps all. Set before the first entity packet. */
+	public propertyFilter: PropertyFilter | null = null;
 	/** Width of the class-id field on entity creation. See `classIdBitWidth` in classInfo.ts. */
 	private readonly classIdBits: number;
 	constructor(
@@ -822,8 +829,9 @@ export class EntityParser {
 			const stored = this.onlyGameRules
 				? getEntityType(serializer.name) === EntityTypeEnum.Rules
 				: this.storesClass(serializer.name);
-			if (!stored) roots.forEach(stripPlan);
-			else planLazyBytes(roots);
+			const stores = stored ? this.propertyFilter : NO_PROPERTIES;
+			if (stores) roots.forEach(root => filterPlan(root, stores));
+			if (stored) planLazyBytes(roots);
 			this.plans.set(serializer, roots);
 		}
 		return roots;

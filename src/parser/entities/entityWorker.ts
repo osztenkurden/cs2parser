@@ -7,20 +7,23 @@ import { CSVCMsg_PacketEntities } from '../../ts-proto/netmessages.js';
 import { BitBuffer } from '../ubitreader.js';
 import { parseClassInfo } from './classInfo.js';
 import { EntityParser } from './entityParser.js';
+import { createPropertyFilter } from './propertyFilter.js';
 import { recordBuffers, RecordWriter, type EntityRecords } from './entityRecords.js';
+
+/** What the worker needs to build the demo's entity parser. */
+export type ClassInfoSetup = {
+	sendTables: Uint8Array;
+	classInfo: CDemoClassInfo;
+	onlyGameRules: boolean;
+	/** Classes that store properties, resolved on the main thread (filters may be functions). */
+	storedClasses: string[];
+	/** The reader's `properties` option. */
+	properties: readonly string[] | undefined;
+};
 
 /** Changes of the decoding state, each applied before the packet message `job` of its batch. */
 export type WorkerOp =
-	| {
-			type: 'classInfo';
-			job: number;
-			sendTables: Uint8Array;
-			classInfo: CDemoClassInfo;
-			onlyGameRules: boolean;
-			/** Classes that store properties, resolved on the main thread (filters may be functions). */
-			storedClasses: string[];
-	  }
-	| { type: 'baselines'; job: number; baselines: Uint8Array[] };
+	({ type: 'classInfo'; job: number } & ClassInfoSetup) | { type: 'baselines'; job: number; baselines: Uint8Array[] };
 
 export type WorkerBatch = {
 	ops: WorkerOp[];
@@ -53,6 +56,7 @@ const applyOp = (op: WorkerOp) => {
 	parser = new EntityParser(classInfo, () => {});
 	parser.onlyGameRules = op.onlyGameRules;
 	parser.classFilter = op.storedClasses;
+	parser.propertyFilter = createPropertyFilter(op.properties);
 	// An empty target keeps the WASM fast path on; records replace the direct writes.
 	parser.directEntities = [];
 	parser.directPropInfoById = classInfo.propInfoById;

@@ -92,7 +92,7 @@ export interface HttpBroadcastOptions {
 export type BroadcastStartOutcome = { status: 'ready' } | BroadcastOutcome;
 
 /** v2 per-broadcast reader options, now constructor options of the DemoReader. */
-const READER_OPTIONS = ['entities', 'entityClasses', 'decryptionKey', 'pipeline'];
+const READER_OPTIONS = ['entities', 'entityClasses', 'properties', 'decryptionKey', 'pipeline'];
 
 const DEFAULTS = {
 	deltaRetryInterval: 1000,

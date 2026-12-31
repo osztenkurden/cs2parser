@@ -1,6 +1,7 @@
 import type { BaseDemoReader as DemoReader } from '../parser/base.js';
 import type { Player } from './player.js';
 import { EntityHelper, type HelperReader } from './entityHelper.js';
+import type { HelperEntities } from '../parser/readerTypes.js';
 import { entityIdFromHandle } from './entityHandle.js';
 
 const CELL_BITS = 9;
@@ -12,7 +13,10 @@ export interface Vector {
 	readonly z: number;
 }
 
-export class PlayerPawn extends EntityHelper<'CCSPlayerPawn'> {
+export class PlayerPawn<E extends HelperEntities = HelperEntities> extends EntityHelper<
+	'CCSPlayerPawn',
+	E['CCSPlayerPawn']
+> {
 	constructor(parser: HelperReader<'CCSPlayerPawn'>, entityId: number) {
 		super(parser, entityId);
 	}
@@ -88,14 +92,15 @@ export class PlayerPawn extends EntityHelper<'CCSPlayerPawn'> {
 	 * The controller currently driving this pawn (`m_hController`). While a human controls a bot,
 	 * that is the human, although the bot's controller still points its `m_hPlayerPawn` here.
 	 */
-	get controller(): Player | undefined {
+	get controller(): Player<E> | undefined {
 		const handle = this.prop('CCSPlayerPawn.m_hController');
 		const id = handle === undefined ? null : entityIdFromHandle(handle);
 		if (id !== null) {
-			const player = this._parser.getPlayer(id);
+			const player: Player<any> | null = this._parser.getPlayer(id);
 			if (player) return player;
 		}
-		return this._parser.playerControllers.find(player => player.pawnEntityId === this.entityId);
+		const players: Player<any>[] = this._parser.playerControllers;
+		return players.find(player => player.pawnEntityId === this.entityId);
 	}
 
 	get ownerEntityHandle(): number {

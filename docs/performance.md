@@ -25,6 +25,16 @@ Node cases require a version capable of running the TypeScript benchmark worker.
 
 `scripts/benchmark-snappy.mjs` remains available for isolated codec comparisons; it verifies decompressed output against native Snappy before timing.
 
+## Entity properties
+
+The [`properties`](parsing.md#entity-properties) option stores only the properties you list and
+the ones the library reads. The bitstream still has to be decoded, but skipped values are not
+converted, sent from the pipeline worker or written to `parser.entities`.
+
+Generating a replay (positions, view angles and equipment of every player on each sampled tick)
+from three full matches, with 17 listed properties and `pipeline: true` on Bun, takes 0.43 s
+instead of 0.64 s per match on average. The output is identical.
+
 ## Entity pipeline
 
 The opt-in [`pipeline`](parsing.md#entity-pipeline) option moves entity decoding

@@ -19,8 +19,11 @@ export type HelperReader<C extends KnownClassName> = ReaderStoring<C> | DemoRead
  * The constructor takes a reader whose entity mode stores `C`, so a helper for a class the
  * mode leaves empty is a type error: `class Sky extends EntityHelper<'CEnvSky'>` needs a reader
  * built with `EntityMode.gameplayWith(['CEnvSky'])` or `EntityMode.ALL`.
+ *
+ * `E` types {@link entity}: helpers of a reader with the `properties` option show only the listed
+ * properties. {@link prop} takes any property of the class, so list the ones your own helpers read.
  */
-export abstract class EntityHelper<C extends KnownClassName> {
+export abstract class EntityHelper<C extends KnownClassName, E = TypedEntity<C>> {
 	protected readonly _parser: DemoReader;
 
 	constructor(
@@ -31,13 +34,13 @@ export abstract class EntityHelper<C extends KnownClassName> {
 	}
 
 	/** The raw, typed entity for this helper, or `undefined` if the slot has been freed. */
-	get entity(): TypedEntity<C> | undefined {
-		return this._parser.entities[this.entityId] as TypedEntity<C> | undefined;
+	get entity(): E | undefined {
+		return this._parser.entities[this.entityId] as E | undefined;
 	}
 
 	/** Typed property accessor over `EntityTypeMap[C]`. */
 	protected prop<K extends keyof EntityTypeMap[C]>(name: K): EntityTypeMap[C][K] | undefined {
-		const props = this.entity?.properties as Partial<EntityTypeMap[C]> | undefined;
+		const props = this._parser.entities[this.entityId]?.properties as Partial<EntityTypeMap[C]> | undefined;
 		return props?.[name];
 	}
 }

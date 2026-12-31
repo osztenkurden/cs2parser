@@ -1,6 +1,7 @@
 import type { BaseDemoReader as DemoReader } from '../parser/base.js';
 import type { Player } from './player.js';
 import { EntityHelper, type HelperReader } from './entityHelper.js';
+import type { HelperEntities } from '../parser/readerTypes.js';
 
 export const TeamNumber = {
 	Unassigned: 0,
@@ -11,7 +12,7 @@ export const TeamNumber = {
 
 export type TeamNumber = (typeof TeamNumber)[keyof typeof TeamNumber];
 
-export class Team extends EntityHelper<'CCSTeam'> {
+export class Team<E extends HelperEntities = HelperEntities> extends EntityHelper<'CCSTeam', E['CCSTeam']> {
 	constructor(parser: HelperReader<'CCSTeam'>, entityId: number) {
 		super(parser, entityId);
 	}
@@ -40,8 +41,9 @@ export class Team extends EntityHelper<'CCSTeam'> {
 		return this.prop('CCSTeam.m_scoreSecondHalf') ?? 0;
 	}
 
-	get members(): Player[] {
+	get members(): Player<E>[] {
 		const num = this.teamNumber;
-		return this._parser.playerControllers.filter(p => p.teamNumber === num);
+		const players: Player<any>[] = this._parser.playerControllers;
+		return players.filter(p => p.teamNumber === num);
 	}
 }

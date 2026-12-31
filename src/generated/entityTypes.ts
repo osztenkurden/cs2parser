@@ -3854,10 +3854,15 @@ export type TypedEntity<K extends KnownClassName = KnownClassName> = K extends K
  */
 export type AnyEntity = TypedEntity | BaseEntity;
 
+/** The members of entity type E whose class is T, or T's full type if E has no member for it. */
+type EntityOfClass<E, T extends KnownClassName> = [Extract<E, { className: T }>] extends [never]
+	? E & TypedEntity<T>
+	: Extract<E, { className: T }>;
+
 /** Narrow an entity slot to a specific typed entity */
-export function isEntityClass<T extends KnownClassName>(
-	entity: AnyEntity | undefined,
+export function isEntityClass<T extends KnownClassName, E extends BaseEntity = AnyEntity>(
+	entity: E | undefined,
 	className: T
-): entity is TypedEntity<T> {
+): entity is EntityOfClass<E, T> {
 	return entity?.className === className;
 }

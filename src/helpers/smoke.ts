@@ -1,6 +1,7 @@
 import type { BaseDemoReader as DemoReader } from '../parser/base.js';
 import type { Vector } from './playerPawn.js';
 import { EntityHelper, type HelperReader } from './entityHelper.js';
+import type { HelperEntities } from '../parser/readerTypes.js';
 import {
 	decodeSmokeVoxelJournal,
 	getSmokeOccupancyAt,
@@ -21,7 +22,10 @@ export type SmokeDensityVoxel = Vector & { density: number };
  * seed list plus simulation inputs; the client computes the visible cloud.
  * Seeds and simulated density cells are calculated on demand.
  */
-export class SmokeHelper extends EntityHelper<'CSmokeGrenadeProjectile'> {
+export class SmokeHelper<E extends HelperEntities = HelperEntities> extends EntityHelper<
+	'CSmokeGrenadeProjectile',
+	E['CSmokeGrenadeProjectile']
+> {
 	private densityCache?: {
 		entity: object;
 		effectTick: unknown;

@@ -149,7 +149,8 @@ If you need a helper for an entity class that isn't already wrapped (e.g. a weap
 or grenade), extend the `EntityHelper<C>` base — you get a typed `entity` getter
 and a `prop` accessor for free. Its constructor takes a reader whose mode stores `C`:
 a helper for `CEnvSky` needs `EntityMode.gameplayWith(['CEnvSky'])` or `EntityMode.ALL`,
-and passing a `GAMEPLAY` reader is a type error.
+and passing a `GAMEPLAY` reader is a type error. If the reader has a
+[`properties`](parsing.md#entity-properties) list, add the properties your helper reads to it.
 
 ```ts
 import { DemoReader, EntityHelper, EntityMode } from 'cs2parser';

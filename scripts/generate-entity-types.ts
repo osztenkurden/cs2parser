@@ -460,11 +460,16 @@ function generateTypeScript(data: SnapshotData, demoName: string): string {
 	lines.push('');
 
 	// isEntityClass
+	lines.push("/** The members of entity type E whose class is T, or T's full type if E has no member for it. */");
+	lines.push('type EntityOfClass<E, T extends KnownClassName> = [Extract<E, { className: T }>] extends [never]');
+	lines.push('\t? E & TypedEntity<T>');
+	lines.push('\t: Extract<E, { className: T }>;');
+	lines.push('');
 	lines.push('/** Narrow an entity slot to a specific typed entity */');
-	lines.push('export function isEntityClass<T extends KnownClassName>(');
-	lines.push('\tentity: AnyEntity | undefined,');
+	lines.push('export function isEntityClass<T extends KnownClassName, E extends BaseEntity = AnyEntity>(');
+	lines.push('\tentity: E | undefined,');
 	lines.push('\tclassName: T');
-	lines.push('): entity is TypedEntity<T> {');
+	lines.push('): entity is EntityOfClass<E, T> {');
 	lines.push('\treturn entity?.className === className;');
 	lines.push('}');
 	lines.push('');

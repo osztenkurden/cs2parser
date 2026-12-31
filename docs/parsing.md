@@ -150,6 +150,34 @@ const env = new DemoReader({
 
 Gameplay classes are always stored, so a selection cannot break player, team, round or smoke helpers. A listed name that does not exist in the demo emits one `debug` message.
 
+### Entity Properties
+
+By default a stored class keeps all its properties. If you know which ones you read, list them in `properties`: the rest are skipped, which makes parsing about a third faster (see [Performance](performance.md#entity-properties)).
+
+```ts
+const parser = new DemoReader({
+	entities: EntityMode.GAMEPLAY,
+	properties: [
+		'CCSPlayerPawn.m_szLastPlaceName', // one class
+		'm_bInReload' // every stored class that has it
+	]
+});
+parser.on('tickend', () => {
+	for (const player of parser.playerControllers) {
+		player.health; // helpers need nothing listed
+		player.pawn?.entity?.properties['CCSPlayerPawn.m_szLastPlaceName'];
+		player.pawn?.entity?.properties['CCSPlayerPawn.m_iTeamNum']; // type error: not listed
+	}
+});
+```
+
+- A name is a key of `entity.properties`, or its end after any dot: `m_vecOrigin.m_vecX` selects the X offset of every position, and a bare `m_vecX` also selects velocities. Arrays and vectors are selected as a whole.
+- Helpers (`Player`, `PlayerPawn`, `Team`, `GameRules`, `SmokeHelper`), inventories and synthetic events work the same with any list, even an empty one. The properties they read are stored too, but the types show only the listed ones.
+- Your own `EntityHelper` subclasses are different: `this.prop()` accepts every property of the class, so list what they read.
+- The types also follow the list in functions that infer the reader's type. `DemoReader<GameplayMode>` and `Player` accept these readers and helpers but show every property. A list typed `string[]` leaves the types unfiltered.
+- If no class in the demo has a listed property, parsing rejects with an error that names it. Property names can change between game versions, so a list for older demos may need its own names.
+- The option works with every input, the pipeline and seeking, and has no effect with `EntityMode.NONE`.
+
 ### Entity Pipeline
 
 `pipeline: true` decodes entity data on a [Web Worker](https://developer.mozilla.org/docs/Web/API/Worker) while the main thread keeps reading the demo, then applies the results in order. Events, entity state and their order are the same as a sequential parse; on a full match with `EntityMode.GAMEPLAY` it saves roughly 10-25%, more on longer demos. It is off by default and has no effect with `EntityMode.NONE` or HTTP broadcasts.

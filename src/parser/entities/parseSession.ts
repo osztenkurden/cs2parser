@@ -31,6 +31,7 @@ import { type EmitQueue, type EventQueue, type OnDemandEvents, type emit } from 
 import { parseClassInfo, type ClassInfo } from './classInfo.js';
 import { UnusableCheckpointError, type DecoderCheckpoint } from '../replayState.js';
 import { applyPropUpdate, EntityParser, recordPlans, type RecordTarget } from './entityParser.js';
+import { assertPropertiesExist, createPropertyFilter } from './propertyFilter.js';
 import { LazyMirror } from './lazyBytes.js';
 import { ENTITY_JOB, EntityPipeline, type PipelineOption } from './entityPipeline.js';
 import type { BaseDemoReader as DemoReader } from '../base.js';
@@ -54,6 +55,8 @@ export type ParseSessionOptions = ParseSettings & {
 	decryptionKey?: Uint8Array;
 	/** @internal Which classes keep their properties, resolved from the reader's entity mode. */
 	entityClasses?: EntityClassFilter;
+	/** @internal The reader's `properties` option; undefined stores every property. */
+	properties?: readonly string[];
 	/**
 	 * Opt in to decoding entity data on a Web Worker while the main thread reads ahead. Needs the
 	 * global `Worker` (Node: `--experimental-web-worker`). Not available with pause or seeking, and
@@ -209,6 +212,7 @@ export class ParseSession {
 			this.entityParser = new EntityParser(restored.classInfo, this.enqueueEvent);
 			this.entityParser.onlyGameRules = entityMode === Storage.GAME_RULES;
 			this.entityParser.classFilter = settings?.entityClasses ?? 'gameplay';
+			this.entityParser.propertyFilter = createPropertyFilter(settings?.properties);
 			this.entityParser.directEntities = parser.entities;
 			this.entityParser.onLifecycleUpdate = id => parser._equipment.changed(id);
 			this.entityParser.directPropInfoById = restored.classInfo.propInfoById;
@@ -224,6 +228,13 @@ export class ParseSession {
 			this.decryptionKey = Uint8Array.from(settings.decryptionKey);
 		}
 		if (!restored && entityMode !== Storage.NONE && settings?.pipeline) this.pipelineOption = settings.pipeline;
+	}
+
+	private configurePropertyFilter(classInfo: ClassInfo) {
+		const properties = this.settings?.properties;
+		if (properties === undefined || this.entityMode === Storage.NONE) return;
+		assertPropertiesExist(properties, classInfo);
+		this.entityParser!.propertyFilter = createPropertyFilter(properties);
 	}
 
 	private configureClassFilter(classInfo: ClassInfo) {
@@ -247,6 +258,13 @@ export class ParseSession {
 		const key = settings?.decryptionKey;
 		if (key !== undefined && (!(key instanceof Uint8Array) || key.length !== 16)) {
 			throw new TypeError('decryptionKey must contain exactly 16 bytes');
+		}
+		const properties = settings?.properties;
+		if (
+			properties !== undefined &&
+			!(Array.isArray(properties) && properties.every(name => typeof name === 'string' && name !== ''))
+		) {
+			throw new TypeError('properties must be an array of property names');
 		}
 		const pipeline = settings?.pipeline;
 		if (pipeline !== undefined && pipeline !== false) {
@@ -596,7 +614,13 @@ export class ParseSession {
 		target.classes = parsed.classes;
 		const parser = this.entityParser!;
 		const storedClasses = parsed.classes.flatMap(cls => (cls && parser.storesClass(cls.name) ? [cls.name] : []));
-		this.pipeline.setClassInfo(sendTables, classInfo, this.entityMode === Storage.GAME_RULES, storedClasses);
+		this.pipeline.setClassInfo({
+			sendTables,
+			classInfo,
+			onlyGameRules: this.entityMode === Storage.GAME_RULES,
+			storedClasses,
+			properties: this.settings?.properties
+		});
 		this.baselinesDirty = true;
 	}
 
@@ -862,6 +886,7 @@ export class ParseSession {
 				this.entityParser = new EntityParser(classInfo, this.enqueueEvent);
 				this.entityParser.onlyGameRules = this.entityMode === Storage.GAME_RULES;
 				this.configureClassFilter(classInfo);
+				this.configurePropertyFilter(classInfo);
 				if (this.parser) {
 					this.parser.propIdToName = classInfo.propIdToName;
 					this.parser.propIdToDecoder = classInfo.propIdToDecoder;

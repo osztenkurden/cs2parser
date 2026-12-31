@@ -6,10 +6,12 @@ import {
 	DemoReader,
 	EntityHelper,
 	EntityMode,
+	isEntityClass,
 	type CoreReader,
 	type GameplayMode,
 	type GameRules,
-	type Player
+	type Player,
+	type PlayerPawn
 } from '../../src/index.js';
 import { DemoReader as BrowserReader } from '../../src/browser.js';
 
@@ -115,4 +117,96 @@ run(() => {
 	void game.parseDemo('demo.dem', { entities: EntityMode.ALL });
 	// @ts-expect-error numeric v2 modes are gone
 	new DemoReader({ entities: 1 });
+});
+
+run(() => {
+	const all = new DemoReader({ entities: EntityMode.GAMEPLAY });
+	const some = new DemoReader({
+		entities: EntityMode.GAMEPLAY,
+		pipeline: true,
+		properties: ['CCSPlayerPawn.m_szLastPlaceName', 'm_bInReload', 'm_iPing']
+	});
+	const none = new DemoReader({ entities: EntityMode.GAMEPLAY, properties: [] });
+	const every = new DemoReader({ entities: EntityMode.ALL, properties: ['m_bInReload'] });
+	const dynamic = new DemoReader({ entities: EntityMode.GAMEPLAY, properties: ['m_bInReload'] as string[] });
+
+	// Without the option, and with names unknown at compile time, every property is typed.
+	for (const reader of [all, dynamic]) {
+		expectType<number | undefined>(reader.getEntity(1, 'CCSPlayerPawn')?.['CCSPlayerPawn.m_iTeamNum']);
+		expectType<Player[]>(reader.playerControllers);
+	}
+
+	// With it, only the listed ones: qualified names in one class, the others in every class.
+	const pawn = some.getEntity(100, 'CCSPlayerPawn');
+	expectType<string | undefined>(pawn?.['CCSPlayerPawn.m_szLastPlaceName']);
+	// @ts-expect-error not listed
+	void pawn?.['CCSPlayerPawn.m_iTeamNum'];
+	// @ts-expect-error a listed name is a whole suffix of the property name, not a part of its last segment
+	void some.findEntities('CWeaponAWP')[0]?.properties['CWeaponAWP.m_bInReloadX'];
+	for (const { properties } of some.findEntities('CWeaponAWP')) {
+		expectType<boolean | undefined>(properties['CWeaponAWP.m_bInReload']);
+		// @ts-expect-error not listed
+		void properties['CWeaponAWP.m_iClip1'];
+	}
+	// @ts-expect-error nothing is listed
+	void none.getEntity(1, 'CWeaponAWP')?.['CWeaponAWP.m_bInReload'];
+
+	// Entity slots.
+	for (const entity of some.entities) {
+		if (isEntityClass(entity, 'CCSPlayerPawn')) {
+			expectType<string | undefined>(entity.properties['CCSPlayerPawn.m_szLastPlaceName']);
+			// @ts-expect-error not listed
+			void entity.properties['CCSPlayerPawn.m_iTeamNum'];
+		}
+	}
+	for (const entity of every.entities) {
+		if (isEntityClass(entity, 'CWeaponAWP')) {
+			expectType<boolean | undefined>(entity.properties['CWeaponAWP.m_bInReload']);
+			// @ts-expect-error not listed
+			void entity.properties['CWeaponAWP.m_iClip1'];
+		}
+	}
+	for (const entity of all.entities) {
+		if (isEntityClass(entity, 'CCSPlayerPawn'))
+			expectType<number | undefined>(entity.properties['CCSPlayerPawn.m_iTeamNum']);
+	}
+
+	// Helpers work as before; their raw entity shows the listed properties, however it is reached.
+	const player = some.playerControllers[0]!;
+	expectType<number>(player.health);
+	expectType<number | undefined>(player.entity?.properties['CCSPlayerController.m_iPing']);
+	// @ts-expect-error not listed
+	void player.entity?.properties['CCSPlayerController.m_iScore'];
+	expectType<string | undefined>(player.pawn?.entity?.properties['CCSPlayerPawn.m_szLastPlaceName']);
+	// @ts-expect-error not listed
+	void player.pawn?.controller?.team?.members[0]?.pawn?.entity?.properties['CCSPlayerPawn.m_iTeamNum'];
+	// @ts-expect-error not listed
+	void some.getPlayerBySlot(1)?.entity?.properties['CCSPlayerController.m_iScore'];
+	// @ts-expect-error not listed
+	void some.smokes[0]?.entity?.properties['CSmokeGrenadeProjectile.m_VoxelFrameData'];
+	// @ts-expect-error not listed
+	void some.gameRules?.entity?.properties['CCSGameRulesProxy.CCSGameRules.m_gamePhase'];
+	some.gameEvents.on('player_death', event => {
+		expectType<number>(event.userid);
+		expectType<number | undefined>(event.attackerPlayer?.entity?.properties['CCSPlayerController.m_iPing']);
+		// @ts-expect-error not listed
+		void event.attackerPlayer?.entity?.properties['CCSPlayerController.m_iScore'];
+	});
+	all.gameEvents.on('player_death', event => {
+		void event.attackerPlayer?.entity?.properties['CCSPlayerController.m_iScore'];
+	});
+
+	// Readers and helpers with the option still fit functions that take any of them.
+	const anyReader = (reader: DemoReader) => reader.currentTick;
+	const core = (reader: CoreReader) => reader.currentTick;
+	const gameplay = (reader: DemoReader<GameplayMode>) => reader.playerControllers;
+	const name = (value: Player) => value.name;
+	const position = (value: PlayerPawn) => value.position;
+	(anyReader(some), core(some), gameplay(some), gameplay(none), gameplay(every));
+	name(player);
+	if (player.pawn) position(player.pawn);
+	some.playerControllers.map(name);
+
+	// @ts-expect-error a list of names
+	new DemoReader({ properties: 'm_bInReload' });
 });

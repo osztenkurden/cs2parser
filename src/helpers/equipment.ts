@@ -206,7 +206,7 @@ export class EquipmentTracker {
 		});
 	}
 
-	getInventory(player: Player): InventorySnapshot | null {
+	getInventory(player: Pick<Player, 'pawnEntityId'>): InventorySnapshot | null {
 		const snapshot = this.state.inventories.get(player.pawnEntityId ?? -1);
 		return snapshot ? shared(snapshot) : null;
 	}

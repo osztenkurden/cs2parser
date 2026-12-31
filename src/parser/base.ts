@@ -35,6 +35,12 @@ const steamIdToAccountId = (steamId: bigint | number): number => {
 	return Number(big & 0xffffffffn);
 };
 
+/**
+ * The highest entity id of a player controller: Source 2 reserves ids 1-64 for them, one per
+ * player slot (see `getPlayerBySlot`).
+ */
+const MAX_CONTROLLER_ID = 64;
+
 export type DemoInput = Uint8Array | Blob | DemoByteSource | ReadableStream<Uint8Array>;
 
 /**
@@ -42,10 +48,18 @@ export type DemoInput = Uint8Array | Blob | DemoByteSource | ReadableStream<Uint
  * message name can be set to `true` (decode it with no listener) or `false` (skip it even with
  * listeners); see {@link ParseSettings}.
  */
-export type ReaderOptions<M extends EntityModeValue = EntityModeValue> = ParseSettings &
+export type ReaderOptions<M extends EntityModeValue = EntityModeValue, P extends string = string> = ParseSettings &
 	SeekLimits & {
 		/** What entities to store; the reader's types follow it. Defaults to `EntityMode.NONE`. */
 		entities?: M;
+		/**
+		 * The entity properties you read yourself; others are skipped, which makes parsing faster.
+		 * Helpers, inventories and round events work without listing anything. A name is a key of
+		 * `entity.properties` (`CCSPlayerPawn.m_szLastPlaceName`), or its end after a dot to select
+		 * it in every stored class that has it (`m_szLastPlaceName`). Parsing fails if no class in
+		 * the demo has a listed property. Defaults to every property of the stored classes.
+		 */
+		properties?: readonly P[];
 		/** Public GOTV key: 16 bytes from extractPublicEncryptionKey(.dem.info bytes). Decrypts key_type 2 only. */
 		decryptionKey?: Uint8Array;
 		/**
@@ -80,6 +94,7 @@ const resolveReaderOptions = (options: unknown): SessionOptions => {
 	const session: SessionOptions = { ...rest, entityClasses: classes, storage };
 	ParseSession.validateOptions(storage, session);
 	validateSeekLimits(session);
+	if (session.properties) session.properties = Object.freeze([...session.properties]);
 	if (session.decryptionKey) session.decryptionKey = Uint8Array.from(session.decryptionKey);
 	return Object.freeze(session);
 };
@@ -470,11 +485,9 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 	/** All player controller entities as Player helpers. Requires an entity mode with players. */
 	get playerControllers(): Player[] {
 		const result: Player[] = [];
-		for (let i = 0; i < this.entities.length; i++) {
-			const e = this.entities[i];
-			if (e && e.className === 'CCSPlayerController') {
-				result.push(this._getOrCreate(this._playerCache, i, id => new Player(this, id)));
-			}
+		for (let i = 1; i <= MAX_CONTROLLER_ID; i++) {
+			const player = this.getPlayer(i);
+			if (player) result.push(player);
 		}
 		return result;
 	}
@@ -496,7 +509,7 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 		if (info.steamid === undefined) return null;
 		const target = String(info.steamid);
 		if (target === '0') return null;
-		for (let i = 0; i < this.entities.length; i++) {
+		for (let i = 1; i <= MAX_CONTROLLER_ID; i++) {
 			const e = this.entities[i];
 			if (!e || e.className !== 'CCSPlayerController') continue;
 			const raw = (e.properties as Partial<ICCSPlayerController>)['CCSPlayerController.m_steamID'];
@@ -532,7 +545,7 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 
 		// Fallback: linear scan. Re-populates the map for any controller that was
 		// missing m_steamID at entitycreated time.
-		for (let i = 0; i < this.entities.length; i++) {
+		for (let i = 1; i <= MAX_CONTROLLER_ID; i++) {
 			const e = this.entities[i];
 			if (!e || e.className !== 'CCSPlayerController') continue;
 			const raw = (e.properties as Partial<ICCSPlayerController>)['CCSPlayerController.m_steamID'];
@@ -580,7 +593,7 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 	/** Get a typed entity by index and class name. Returns typed properties or undefined. */
 	getEntity<T extends KnownClassName>(entityId: number, className: T): EntityProperties<T> | undefined {
 		const e = this.entities[entityId];
-		if (isEntityClass(e, className)) {
+		if (e?.className === className) {
 			return e.properties as EntityProperties<T>;
 		}
 		return undefined;
@@ -591,7 +604,7 @@ export abstract class BaseDemoReader extends TypedEventEmitter<ReaderEvents> {
 		const result: { entityId: number; properties: EntityProperties<T> }[] = [];
 		for (let i = 0; i < this.entities.length; i++) {
 			const e = this.entities[i];
-			if (isEntityClass(e, className)) {
+			if (e?.className === className) {
 				result.push({ entityId: i, properties: e.properties as EntityProperties<T> });
 			}
 		}

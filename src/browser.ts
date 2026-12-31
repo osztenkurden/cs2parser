@@ -25,13 +25,16 @@ Object.defineProperty(BrowserDemoReader, 'name', { value: 'DemoReader' });
 
 /** The browser `DemoReader` constructor: its instance type follows the `entities` option. */
 export interface DemoReaderConstructor extends Omit<typeof BrowserDemoReader, 'prototype'> {
-	new <const M extends EntityModeValue = NoneMode>(options?: ReaderOptions<M>): DemoReader<M>;
+	new <const M extends EntityModeValue = NoneMode, const P extends string = string>(
+		options?: ReaderOptions<M, P>
+	): DemoReader<M, P>;
 	readonly prototype: DemoReader<any>;
 }
 /** A demo reader under entity mode M; see the server export's `DemoReader` type. */
-export type DemoReader<M extends EntityModeValue = EntityModeValue> = ModeReader<
+export type DemoReader<M extends EntityModeValue = EntityModeValue, P extends string = string> = ModeReader<
 	InstanceType<typeof BrowserDemoReader>,
-	M
+	M,
+	P
 >;
 export const DemoReader = BrowserDemoReader as unknown as DemoReaderConstructor;
 
